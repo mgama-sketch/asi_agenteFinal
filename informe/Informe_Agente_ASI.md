@@ -376,8 +376,9 @@ motor es configurable y que la decisión cambia sin tocar el código.
 
 ### 9.2 Cuaderno
 
-`Agente_ASI_Final.ipynb` contiene portada, índice, 22 celdas de código y explicaciones
-paso a paso. Se ejecuta de arriba hacia abajo y funciona sin clave en las secciones del
+`Agente_ASI_Final.ipynb` es una versión **corta y visual**: portada, índice, 12 celdas de
+código y explicaciones breves centradas en RAG, sistema experto y agente. Se ejecuta de
+arriba hacia abajo y funciona sin clave en las secciones del
 sistema experto.
 
 ---

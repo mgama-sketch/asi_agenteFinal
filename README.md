@@ -93,7 +93,7 @@ La figura se regenera con `python scripts/figura_arquitectura.py` y queda en
 
 ```
 asi_agenteFinal/
-├── Agente_ASI_Final.ipynb          # cuaderno visual con portada y pasos
+├── Agente_ASI_Final.ipynb          # cuaderno visual corto (portada y pasos)
 ├── README.md                       # esta guía
 ├── requirements.txt
 ├── .env.example                    # plantilla; el .env real nunca se sube
@@ -369,8 +369,9 @@ python -m unittest discover -s tests -t .
 
 ## 13. Material de sustentación
 
-- `Agente_ASI_Final.ipynb`: cuaderno visual con portada, índice, pasos de
-  ejecución, explicaciones, figuras y salidas esperadas.
+- `Agente_ASI_Final.ipynb`: cuaderno visual **corto** con portada, arquitectura,
+  entorno, RAG + resumen, sistema experto + agente y cierre. Cada paso trae una
+  explicación breve, el código y la salida esperada.
 - `informe/Informe_Agente_ASI.md`: documento de análisis y diseño, resultados y
   guía de instalación.
 - `informe/Informe_Agente_ASI.docx` y `.pdf`: la misma entrega en formato de
