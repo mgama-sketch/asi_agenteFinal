@@ -1,0 +1,20 @@
+{
+  "_meta": {
+    "nota": "Umbrales institucionales documentados en el corpus. Un valor null significaría NO CONFIGURADO: el motor no evalúa la regla y el agente lo informa. No se rellenan valores por suposición.",
+    "como_configurar": "Copie este archivo, ajuste los valores con el reglamento vigente y pase la ruta con --parametros."
+  },
+  "academico": {
+    "nota_minima": 3.0,
+    "evaluaciones_minimas": 3
+  },
+  "practica": {
+    "creditos_profesionales_min": 63,
+    "componente_profesional_total": 82
+  },
+  "cancelacion": {
+    "minimo_creditos": 10
+  },
+  "grado": {
+    "pct_min": 100
+  }
+}

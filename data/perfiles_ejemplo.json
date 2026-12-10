@@ -1,0 +1,82 @@
+{
+  "descripcion": "Perfiles de demostración para el agente. Cada perfil es un conjunto de hechos; el motor decide con reglas, no con el LLM.",
+  "perfiles": {
+    "practica_ok": {
+      "descripcion": "Estudiante con 120 de 167 créditos del plan y 70 de 82 del componente profesional (85.4 %): cumple los 63 créditos exigidos para la práctica.",
+      "hechos": {
+        "solicitud": { "tipo": "practica" },
+        "creditos": {
+          "aprobados": 120,
+          "totales": 167,
+          "profesionales_aprobados": 70,
+          "profesionales_totales": 82
+        },
+        "estudiante": { "matriculado": true }
+      }
+    },
+    "practica_sin_creditos": {
+      "descripcion": "Estudiante con 40 de 167 créditos del plan y 30 de 82 del componente profesional (36.6 %): no alcanza los 63 créditos de práctica.",
+      "hechos": {
+        "solicitud": { "tipo": "practica" },
+        "creditos": {
+          "aprobados": 40,
+          "totales": 167,
+          "profesionales_aprobados": 30,
+          "profesionales_totales": 82
+        },
+        "estudiante": { "matriculado": true }
+      }
+    },
+    "practica_sin_desglose": {
+      "descripcion": "Estudiante con 120 de 167 créditos, pero sin el desglose de créditos del componente profesional: el motor no puede aplicar la regla de práctica.",
+      "hechos": {
+        "solicitud": { "tipo": "practica" },
+        "creditos": { "aprobados": 120, "totales": 167 },
+        "estudiante": { "matriculado": true }
+      }
+    },
+    "cancelacion_post50": {
+      "descripcion": "Solicitud de cancelación al 70 % del periodo, sin aprobación del Consejo y con 9 créditos restantes.",
+      "hechos": {
+        "solicitud": { "tipo": "cancelacion", "aprobacion_consejo": false },
+        "periodo": { "pct_transcurrido": 70 },
+        "creditos": { "resultantes": 9 }
+      }
+    },
+    "cancelacion_post50_aprobada": {
+      "descripcion": "Cancelación al 70 % del periodo con aprobación del Consejo y 12 créditos restantes.",
+      "hechos": {
+        "solicitud": { "tipo": "cancelacion", "aprobacion_consejo": true },
+        "periodo": { "pct_transcurrido": 70 },
+        "creditos": { "resultantes": 12 }
+      }
+    },
+    "grado_ok": {
+      "descripcion": "Estudiante con todos los créditos y requisitos adicionales cumplidos.",
+      "hechos": {
+        "solicitud": { "tipo": "grado" },
+        "creditos": {
+          "aprobados": 167,
+          "totales": 167,
+          "profesionales_aprobados": 82,
+          "profesionales_totales": 82
+        },
+        "requisitos": { "adicionales": true }
+      }
+    },
+    "nota_baja": {
+      "descripcion": "Asignatura con nota 2.8 y solo dos evaluaciones ordinarias.",
+      "hechos": {
+        "asignatura": { "nota": 2.8, "evaluaciones_ordinarias": 2 }
+      }
+    },
+    "matricula_incompleta": {
+      "descripcion": "Admitido con documento de identidad pero sin registro civil ni pago.",
+      "hechos": {
+        "solicitud": { "tipo": "matricula_inicial" },
+        "documentos": { "identidad": true, "registro_civil": false },
+        "pago": { "realizado": false }
+      }
+    }
+  }
+}

@@ -1,0 +1,304 @@
+{
+  "version": "1.0",
+  "descripcion": "Reglas institucionales del programa de Administración de Sistemas Informáticos. Cada regla cita el documento y el localizador que la sustenta. Los umbrales que el corpus no fija quedan como parámetros no configurados en parametros.json.",
+  "reglas": [
+    {
+      "id": "R-NOTA-01",
+      "nombre": "Nota mínima aprobatoria de pregrado",
+      "prioridad": 100,
+      "descripcion": "Una asignatura se aprueba con una nota igual o superior al mínimo institucional.",
+      "cuando": [
+        { "campo": "asignatura.nota", "op": "existe" }
+      ],
+      "requiere": [
+        { "campo": "asignatura.nota", "op": ">=", "parametro": "academico.nota_minima" }
+      ],
+      "entonces": {
+        "campo": "asignatura.aprobada",
+        "valor": true,
+        "mensaje": "La asignatura se aprueba: la nota alcanza el mínimo institucional."
+      },
+      "alternativa": {
+        "campo": "asignatura.aprobada",
+        "valor": false,
+        "mensaje": "La asignatura no se aprueba: la nota está por debajo del mínimo institucional."
+      },
+      "fuente": {
+        "archivo": "estatuto_estudiantil.pdf",
+        "localizador": "p. 7, Art. 30",
+        "cita": "Escala de 0.0 a 5.0 y calificación aprobatoria mínima de 3.0."
+      }
+    },
+    {
+      "id": "R-EVAL-01",
+      "nombre": "Mínimo de evaluaciones ordinarias",
+      "prioridad": 90,
+      "descripcion": "Cada asignatura debe programar al menos tres evaluaciones ordinarias, salvo excepción aprobada.",
+      "cuando": [
+        { "campo": "asignatura.evaluaciones_ordinarias", "op": "existe" }
+      ],
+      "requiere": [
+        {
+          "campo": "asignatura.evaluaciones_ordinarias",
+          "op": ">=",
+          "parametro": "academico.evaluaciones_minimas"
+        }
+      ],
+      "entonces": {
+        "campo": "asignatura.evaluaciones_cumple",
+        "valor": true,
+        "mensaje": "La asignatura cumple el mínimo de evaluaciones ordinarias."
+      },
+      "alternativa": {
+        "campo": "asignatura.evaluaciones_cumple",
+        "valor": false,
+        "mensaje": "La asignatura no alcanza el mínimo de evaluaciones ordinarias; requiere excepción del programa."
+      },
+      "fuente": {
+        "archivo": "estatuto_estudiantil.pdf",
+        "localizador": "p. 6, Art. 27",
+        "cita": "Mínimo de tres (3) evaluaciones ordinarias por asignatura."
+      }
+    },
+    {
+      "id": "R-CAN-01",
+      "nombre": "Cancelación de asignatura antes del 50 % del periodo",
+      "prioridad": 80,
+      "descripcion": "Antes de completar el 50 % del periodo, la cancelación no requiere autorización del Consejo de Facultad.",
+      "cuando": [
+        { "campo": "solicitud.tipo", "op": "==", "valor": "cancelacion" },
+        { "campo": "periodo.pct_transcurrido", "op": "<", "valor": 50 }
+      ],
+      "requiere": [],
+      "entonces": {
+        "campo": "cancelacion.requiere_consejo",
+        "valor": false,
+        "mensaje": "La cancelación se tramita dentro del periodo ordinario, sin autorización del Consejo de Facultad."
+      },
+      "fuente": {
+        "archivo": "estatuto_estudiantil.pdf",
+        "localizador": "p. 4, Art. 15",
+        "cita": "Reglas de cancelación de asignaturas según el momento del periodo."
+      }
+    },
+    {
+      "id": "R-CAN-02",
+      "nombre": "Cancelación después del 50 % del periodo",
+      "prioridad": 85,
+      "descripcion": "Superado el 50 % del periodo, la cancelación exige autorización del Consejo de Facultad, solicitud justificada y conservar el mínimo de créditos.",
+      "cuando": [
+        { "campo": "solicitud.tipo", "op": "==", "valor": "cancelacion" },
+        { "campo": "periodo.pct_transcurrido", "op": ">=", "valor": 50 }
+      ],
+      "requiere": [
+        { "campo": "solicitud.aprobacion_consejo", "op": "==", "valor": true },
+        {
+          "campo": "creditos.resultantes",
+          "op": ">=",
+          "parametro": "cancelacion.minimo_creditos"
+        }
+      ],
+      "entonces": {
+        "campo": "cancelacion.procede",
+        "valor": true,
+        "mensaje": "La cancelación procede: hay autorización del Consejo de Facultad y se conserva el mínimo de créditos."
+      },
+      "alternativa": {
+        "campo": "cancelacion.procede",
+        "valor": false,
+        "mensaje": "La cancelación no procede con los datos actuales: revise la autorización del Consejo de Facultad o el mínimo de créditos."
+      },
+      "fuente": {
+        "archivo": "estatuto_estudiantil.pdf",
+        "localizador": "p. 3-4, Arts. 10 y 15",
+        "cita": "En pregrado se deben inscribir al menos diez (10) créditos por periodo (Art. 10); las cancelaciones posteriores al 50 % requieren autorización del Consejo de Facultad y mantener el mínimo de créditos (Art. 15)."
+      }
+    },
+    {
+      "id": "R-PRA-01",
+      "nombre": "Créditos del componente profesional para la práctica (77 %)",
+      "prioridad": 70,
+      "descripcion": "La Práctica Profesional exige haber aprobado 63 créditos del componente profesional, equivalentes al 77 % de los 82 créditos de ese componente (prerrequisito C de la malla). El umbral es configurable en parametros.json.",
+      "cuando": [
+        { "campo": "solicitud.tipo", "op": "==", "valor": "practica" }
+      ],
+      "requiere": [
+        {
+          "campo": "creditos.profesionales_aprobados",
+          "op": ">=",
+          "parametro": "practica.creditos_profesionales_min"
+        }
+      ],
+      "entonces": {
+        "campo": "practica.habilitada",
+        "valor": true,
+        "mensaje": "El estudiante cumple los 63 créditos (77 %) del componente profesional exigidos para la práctica."
+      },
+      "alternativa": {
+        "campo": "practica.habilitada",
+        "valor": false,
+        "mensaje": "El estudiante no alcanza los 63 créditos (77 %) del componente profesional exigidos para la práctica."
+      },
+      "fuente": {
+        "archivo": "MallaCurricularAcuerdo05del2023.pdf",
+        "localizador": "p. 1, semestre X, prerrequisito C de Práctica",
+        "cita": "Haber aprobado 63 (77 %) créditos exigidos en el componente profesional."
+      }
+    },
+    {
+      "id": "R-PRA-02",
+      "nombre": "Matrícula vigente para inscribir la práctica",
+      "prioridad": 60,
+      "descripcion": "Aun cumpliendo los créditos, la práctica solo puede inscribirse con matrícula vigente.",
+      "cuando": [
+        { "campo": "practica.habilitada", "op": "==", "valor": true }
+      ],
+      "requiere": [
+        { "campo": "estudiante.matriculado", "op": "==", "valor": true }
+      ],
+      "entonces": {
+        "campo": "practica.puede_inscribir",
+        "valor": true,
+        "mensaje": "Puede inscribir la práctica: cumple créditos y tiene matrícula vigente."
+      },
+      "alternativa": {
+        "campo": "practica.puede_inscribir",
+        "valor": false,
+        "mensaje": "No puede inscribir la práctica: no tiene matrícula vigente."
+      },
+      "fuente": {
+        "archivo": "estatuto_estudiantil.pdf",
+        "localizador": "p. 2-3, Arts. 9 y 10",
+        "cita": "La condición de estudiante regular exige matrícula vigente."
+      }
+    },
+    {
+      "id": "R-GRA-01",
+      "nombre": "Requisitos de grado",
+      "prioridad": 50,
+      "descripcion": "Para obtener el título se requiere aprobar el mínimo de créditos y cumplir los requisitos académicos y administrativos.",
+      "cuando": [
+        { "campo": "solicitud.tipo", "op": "==", "valor": "grado" }
+      ],
+      "requiere": [
+        { "campo": "creditos.pct_aprobados", "op": ">=", "parametro": "grado.pct_min" },
+        { "campo": "requisitos.adicionales", "op": "==", "valor": true }
+      ],
+      "entonces": {
+        "campo": "grado.habilitado",
+        "valor": true,
+        "mensaje": "Cumple los requisitos de grado: créditos aprobados y requisitos adicionales."
+      },
+      "alternativa": {
+        "campo": "grado.habilitado",
+        "valor": false,
+        "mensaje": "Aún no cumple todos los requisitos de grado."
+      },
+      "fuente": {
+        "archivo": "estatuto_estudiantil.pdf",
+        "localizador": "p. 11, Art. 52",
+        "cita": "Haber aprobado el mínimo de créditos del plan de estudios y cumplir los requisitos académicos adicionales y administrativos."
+      }
+    },
+    {
+      "id": "R-MAT-01",
+      "nombre": "Requisitos de la matrícula inicial",
+      "prioridad": 40,
+      "descripcion": "La matrícula inicial exige los documentos personales del instructivo, el pago de los costos y la inscripción.",
+      "cuando": [
+        { "campo": "solicitud.tipo", "op": "==", "valor": "matricula_inicial" }
+      ],
+      "requiere": [
+        { "campo": "documentos.identidad", "op": "==", "valor": true },
+        { "campo": "documentos.registro_civil", "op": "==", "valor": true },
+        { "campo": "pago.realizado", "op": "==", "valor": true }
+      ],
+      "entonces": {
+        "campo": "matricula.procede",
+        "valor": true,
+        "mensaje": "La matrícula inicial procede: documentos, pago e inscripción completos."
+      },
+      "alternativa": {
+        "campo": "matricula.procede",
+        "valor": false,
+        "mensaje": "La matrícula inicial no procede: falta algún documento o el pago."
+      },
+      "fuente": {
+        "archivo": "InstructivoMatriula.pdf",
+        "localizador": "p. 3, generalidades; estatuto p. 4, Art. 13",
+        "cita": "Documento de identidad al 150 % y registro civil de nacimiento; entregar documentación, pagar los costos y realizar la inscripción."
+      }
+    }
+  ],
+  "procedimientos": [
+    {
+      "id": "matricula_inicial",
+      "nombre": "Matrícula inicial",
+      "alias": ["matricula", "matrícula", "primer ingreso", "admitido"],
+      "pasos": [
+        {
+          "accion": "Entregar la documentación exigida",
+          "detalle": "Documento de identidad al 150 % y registro civil de nacimiento.",
+          "fuente": "InstructivoMatriula.pdf, p. 3"
+        },
+        {
+          "accion": "Pagar los costos establecidos por la Universidad",
+          "detalle": "El instructivo remite a los canales de pago; el corpus no fija montos.",
+          "fuente": "estatuto_estudiantil.pdf, p. 4, Art. 13"
+        },
+        {
+          "accion": "Realizar la inscripción",
+          "detalle": "Registro de la matrícula en el sistema de la Universidad.",
+          "fuente": "estatuto_estudiantil.pdf, p. 4, Art. 13"
+        }
+      ],
+      "nota": "Los montos y descuentos no están en el corpus: no se responden."
+    },
+    {
+      "id": "cancelacion",
+      "nombre": "Cancelación de asignaturas",
+      "alias": ["cancelar", "cancelación", "retiro de asignatura"],
+      "pasos": [
+        {
+          "accion": "Verificar el momento del periodo",
+          "detalle": "Antes del 50 % no requiere Consejo de Facultad; después, sí.",
+          "fuente": "estatuto_estudiantil.pdf, p. 4, Art. 15"
+        },
+        {
+          "accion": "Presentar solicitud justificada",
+          "detalle": "Necesaria cuando se supera el 50 % del periodo.",
+          "fuente": "estatuto_estudiantil.pdf, p. 4, Art. 15"
+        },
+        {
+          "accion": "Conservar el mínimo de créditos inscritos",
+          "detalle": "Arts. 9 y 10 del Estatuto.",
+          "fuente": "estatuto_estudiantil.pdf, p. 4-5, Art. 15"
+        },
+        {
+          "accion": "Respetar la fecha límite del calendario",
+          "detalle": "En el primer periodo de 2026, hasta el 24 de julio.",
+          "fuente": "calendario-academico-pregrado.pdf, p. 3"
+        }
+      ],
+      "nota": "El umbral de créditos depende del plan de estudios y debe configurarse."
+    },
+    {
+      "id": "grado",
+      "nombre": "Trámite de grado",
+      "alias": ["grado", "graduación", "titulo", "título"],
+      "pasos": [
+        {
+          "accion": "Aprobar el mínimo de créditos del plan de estudios",
+          "detalle": "Requisito académico del Artículo 52.",
+          "fuente": "estatuto_estudiantil.pdf, p. 11, Art. 52"
+        },
+        {
+          "accion": "Cumplir los requisitos académicos adicionales y administrativos",
+          "detalle": "El Estatuto remite a los trámites de la Universidad.",
+          "fuente": "estatuto_estudiantil.pdf, p. 11, Art. 52"
+        }
+      ],
+      "nota": "El corpus no detalla formatos ni fechas del trámite."
+    }
+  ]
+}

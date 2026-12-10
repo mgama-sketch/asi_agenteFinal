@@ -1,0 +1,9 @@
+﻿perfil,decisiones,reglas_aplicadas,reglas_evaluadas,datos_faltantes,sin_configurar,iteraciones
+practica_ok,practica.habilitada=Sí; practica.puede_inscribir=Sí,2,8,—,—,2
+practica_sin_creditos,practica.habilitada=No,1,8,—,—,2
+practica_sin_desglose,sin decisión,0,8,R-PRA-01,—,1
+cancelacion_post50,cancelacion.procede=No,1,8,—,—,2
+cancelacion_post50_aprobada,cancelacion.procede=Sí,1,8,—,—,2
+grado_ok,grado.habilitado=Sí,1,8,—,—,2
+nota_baja,asignatura.evaluaciones_cumple=No; asignatura.aprobada=No,2,8,—,—,2
+matricula_incompleta,matricula.procede=No,1,8,—,—,2

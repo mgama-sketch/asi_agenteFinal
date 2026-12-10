@@ -1,0 +1,20 @@
+{
+  "_meta": {
+    "nota": "Escenario de parametrización, NO institucional. Repite los umbrales documentados y sube el requisito de práctica a 74 créditos del componente profesional (90 % de 82) para mostrar que el motor es configurable y que la decisión cambia con el umbral.",
+    "origen": "valores documentados + un umbral de sensibilidad solo para la demostración"
+  },
+  "academico": {
+    "nota_minima": 3.0,
+    "evaluaciones_minimas": 3
+  },
+  "practica": {
+    "creditos_profesionales_min": 74,
+    "componente_profesional_total": 82
+  },
+  "cancelacion": {
+    "minimo_creditos": 10
+  },
+  "grado": {
+    "pct_min": 100
+  }
+}
