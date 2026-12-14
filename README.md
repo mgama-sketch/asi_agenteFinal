@@ -189,10 +189,17 @@ experto y los procedimientos son siempre determinísticos.
 | `/api/corpus` | GET | Documentos y configuraciones de recuperación |
 | `/api/docs` | GET | Documentación interactiva de la API |
 
-El frontend (`web/static/`) ofrece: chat con sugerencias, etiqueta de la ruta
-activada, fuentes y traza desplegables; panel de perfil estudiantil con los 8
-perfiles y campos editables; resumidor de normativa; y explorador de reglas y
-corpus. No usa escudos ni logotipos oficiales.
+El frontend (`web/static/`) es **chat-first**: la conversación ocupa el centro de la
+pantalla, con mensaje de bienvenida, preguntas frecuentes clicables, historial con
+avatares minimalistas, indicador animado mientras consulta, etiqueta de la ruta
+activada (`Sistema Experto`, `Procedimiento` o `Consulta RAG`) y un acordeón
+cerrado por defecto con las fuentes `[F#]` y la traza de reglas. La barra de
+entrada queda fija al pie, se autoajusta y envía con `Enter`. La barra lateral
+(colapsable y tipo *drawer* en pantallas ≤1024 px) contiene el selector de perfil
+y los datos editables del estudiante, que se reevalúan al cambiar. El resumidor de
+normativa, las 8 reglas institucionales y los 6 documentos del corpus se abren en
+modales discretos. Tipografía Plus Jakarta Sans, paleta verde bosque y dorado
+suave, tarjetas blancas con sombras sutiles; sin escudos ni logotipos oficiales.
 
 ---
 

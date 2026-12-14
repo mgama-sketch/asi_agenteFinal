@@ -3,177 +3,239 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Agente ASI · Reglamentos, trámites y requisitos académicos</title>
-  <meta name="description" content="Asistente inteligente para consultar reglamentos, trámites y requisitos del programa de Administración de Sistemas Informáticos. RAG + sistema experto + IA generativa.">
+  <title>Agente ASI · Asistente de reglamentos, trámites y requisitos</title>
+  <meta name="description" content="Asistente inteligente del programa de Administración de Sistemas Informáticos: reglamentos, trámites y requisitos académicos con RAG, sistema experto e IA generativa.">
+  <meta name="theme-color" content="#163a2c">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/css/estilos.css">
 </head>
 <body>
-  <a class="saltar" href="#principal">Saltar al contenido principal</a>
+  <a class="saltar" href="#app">Saltar al chat</a>
 
-  <header class="cabecera">
-    <div class="contenedor cabecera__interior">
-      <div class="marca" aria-hidden="true">
-        <span>ASI</span>
-        <small>Programa</small>
+  <!-- ============================== ENCABEZADO ============================== -->
+  <header class="topbar">
+    <div class="topbar__inner">
+      <div class="brand">
+        <span class="brand__mark" aria-hidden="true">ASI</span>
+        <div class="brand__text">
+          <p class="brand__eyebrow">Universidad Nacional de Colombia · Sede Manizales · Facultad de Administración</p>
+          <h1>Bienvenidos estudiantes de Administración de Sistemas Informáticos</h1>
+          <p class="brand__sub">Asistente Inteligente para Reglamentos, Trámites y Requisitos Académicos (RAG + Sistema Experto)</p>
+        </div>
       </div>
-      <div class="cabecera__texto">
-        <p class="cabecera__eyebrow">Universidad Nacional de Colombia · Sede Manizales · Facultad de Administración</p>
-        <h1>Bienvenidos estudiantes de Administración de Sistemas Informáticos</h1>
-        <p class="cabecera__sub">Asistente Inteligente de Reglamentos, Trámites y Requisitos Académicos (RAG + Sistema Experto)</p>
-        <ul class="chips" aria-label="Estado del sistema">
-          <li class="chip" id="chip-llm">Comprobando IA generativa…</li>
-          <li class="chip" id="chip-indice">Comprobando índice vectorial…</li>
-          <li class="chip" id="chip-corpus">Corpus institucional</li>
-        </ul>
+      <div class="topbar__meta" aria-label="Estado del asistente">
+        <span class="status" id="estado-llm"><i></i><span id="texto-llm">IA generativa</span></span>
+        <span class="status" id="estado-indice"><i></i><span id="texto-indice">Índice vectorial</span></span>
       </div>
     </div>
   </header>
 
-  <nav class="pestanas" aria-label="Secciones del asistente">
-    <div class="contenedor pestanas__interior">
-      <button class="pestana activa" data-panel="chat" type="button" aria-controls="panel-chat" aria-selected="true" role="tab">Asistente</button>
-      <button class="pestana" data-panel="resumen" type="button" aria-controls="panel-resumen" aria-selected="false" role="tab">Resumidor de normativa</button>
-      <button class="pestana" data-panel="explorador" type="button" aria-controls="panel-explorador" aria-selected="false" role="tab">Reglas y corpus</button>
-    </div>
-  </nav>
-
-  <main id="principal" class="contenedor">
-    <!-- ============================ ASISTENTE ============================ -->
-    <section id="panel-chat" class="panel activo" role="tabpanel" aria-label="Asistente conversacional">
-      <div class="rejilla-chat">
-        <div class="tarjeta chat">
-          <div class="tarjeta__cabecera">
-            <div>
-              <h2>Consulta al agente</h2>
-              <p class="tenue">El LLM redacta, las reglas deciden y las fuentes verifican.</p>
-            </div>
-            <span class="insignia insignia--neutra" id="insignia-chat">Listo</span>
-          </div>
-
-          <div id="mensajes" class="mensajes" aria-live="polite">
-            <article class="mensaje mensaje--sistema">
-              <div class="mensaje__autor">Agente ASI</div>
-              <div class="mensaje__cuerpo">
-                <p>Hola. Puedo ayudarte con <strong>reglamentos, trámites y requisitos</strong> del programa de Administración de Sistemas Informáticos.</p>
-                <p class="tenue">Haz una pregunta o elige una sugerencia. Si activas el perfil estudiantil, el <strong>sistema experto</strong> responde decisiones con reglas y muestra su traza; si es un trámite, responde el <strong>procedimiento</strong>; si es una consulta abierta, responde el <strong>RAG</strong> con citas <span class="cita">F#</span>.</p>
-              </div>
-            </article>
-          </div>
-
-          <div class="sugerencias" id="sugerencias">
-            <button type="button" class="sugerencia">¿Puedo inscribir la práctica?</button>
-            <button type="button" class="sugerencia">¿Cómo hago la cancelación de una asignatura?</button>
-            <button type="button" class="sugerencia">¿Cuál es la nota mínima para aprobar?</button>
-            <button type="button" class="sugerencia">¿Cuáles son los requisitos para la matrícula inicial?</button>
-          </div>
-
-          <form id="form-chat" class="barra-chat">
-            <label class="sr" for="pregunta">Pregunta</label>
-            <textarea id="pregunta" name="pregunta" rows="2" maxlength="1200" placeholder="Escribe tu pregunta, por ejemplo: ¿puedo inscribir la práctica con 60 créditos profesionales?" required></textarea>
-            <button class="boton boton--principal" type="submit" id="boton-enviar">Enviar</button>
-          </form>
-          <label class="casilla">
-            <input type="checkbox" id="usar-perfil" checked>
-            Usar el perfil estudiantil del panel derecho para las preguntas de decisión
-          </label>
-        </div>
-
-        <aside class="tarjeta perfil" aria-label="Panel de perfil estudiantil">
-          <div class="tarjeta__cabecera">
-            <div>
-              <h2>Perfil estudiantil</h2>
-              <p class="tenue">Simulador de reglas en vivo · sin LLM</p>
-            </div>
-            <span class="insignia insignia--verde">Determinístico</span>
-          </div>
-
-          <label class="campo">
-            <span>Perfil de ejemplo</span>
-            <select id="selector-perfil">
-              <option value="">Personalizado</option>
-            </select>
-          </label>
-          <p class="descripcion-perfil tenue" id="descripcion-perfil">Elige un perfil o edita los campos para probar un caso propio.</p>
-
-          <div id="campos-perfil" class="campos-perfil"></div>
-
-          <div class="acciones">
-            <button class="boton boton--principal" type="button" id="boton-evaluar">Evaluar con reglas</button>
-            <button class="boton boton--fantasma" type="button" id="boton-limpiar">Limpiar</button>
-          </div>
-
-          <div id="resultado-perfil" class="resultado-perfil" aria-live="polite"></div>
-        </aside>
-      </div>
-    </section>
-
-    <!-- ============================ RESUMEN ============================ -->
-    <section id="panel-resumen" class="panel" role="tabpanel" aria-label="Resumidor de normativa">
-      <div class="tarjeta">
-        <div class="tarjeta__cabecera">
+  <!-- ================================== APP ================================ -->
+  <main class="app" id="app">
+    <!-- Columna principal: chat -->
+    <section class="chat-card" aria-label="Chat con el Agente ASI">
+      <header class="chat-head">
+        <div class="chat-head__agent">
+          <span class="avatar avatar--agent" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18.5 15.5l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/></svg>
+          </span>
           <div>
-            <h2>Resumidor automático de normativa</h2>
-            <p class="tenue">Busca un tema en los documentos y devuelve viñetas con su fuente. Con clave de OpenRouter redacta el LLM; sin clave usa un resumen extractivo local.</p>
+            <h2>Agente ASI</h2>
+            <p>Reglamentos · Trámites · Requisitos académicos</p>
           </div>
-          <span class="insignia insignia--neutra" id="insignia-resumen">Sin ejecutar</span>
         </div>
-
-        <form id="form-resumen" class="barra-resumen">
-          <label class="sr" for="tema">Tema</label>
-          <input id="tema" name="tema" type="text" maxlength="300" placeholder="Ej.: cancelación de asignaturas y mínimo de créditos" required>
-          <button class="boton boton--principal" type="submit">Resumir</button>
-        </form>
-        <div class="sugerencias">
-          <button type="button" class="sugerencia sugerencia--tema">cancelación de asignaturas y mínimo de créditos</button>
-          <button type="button" class="sugerencia sugerencia--tema">requisitos de grado</button>
-          <button type="button" class="sugerencia sugerencia--tema">matrícula inicial y documentos</button>
-          <button type="button" class="sugerencia sugerencia--tema">evaluación, nota mínima y aprobación</button>
+        <div class="chat-head__actions">
+          <span class="live"><i></i> En línea</span>
+          <button class="icon-btn" id="toggle-contexto" type="button" aria-label="Mostrar u ocultar el contexto del estudiante" aria-expanded="true" title="Contexto del estudiante">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></svg>
+          </button>
         </div>
+      </header>
 
-        <div id="resultado-resumen" class="resultado-resumen" aria-live="polite"></div>
-      </div>
-    </section>
-
-    <!-- ============================ EXPLORADOR ============================ -->
-    <section id="panel-explorador" class="panel" role="tabpanel" aria-label="Explorador de reglas y corpus">
-      <div class="rejilla-explorador">
-        <div class="tarjeta">
-          <div class="tarjeta__cabecera">
-            <div>
-              <h2>Reglas institucionales</h2>
-              <p class="tenue">Cada regla cita el documento y el localizador que la sustenta.</p>
-            </div>
-            <span class="insignia insignia--verde" id="insignia-reglas">8 reglas</span>
-          </div>
-          <div id="lista-reglas" class="lista-reglas"></div>
-          <div id="tabla-parametros"></div>
-        </div>
-
-        <div class="tarjeta">
-          <div class="tarjeta__cabecera">
-            <div>
-              <h2>Corpus indexado</h2>
-              <p class="tenue">Documentos fuente, estadísticas de ingesta y configuraciones de recuperación.</p>
+      <div class="chat-body" id="mensajes" aria-live="polite">
+        <article class="turno turno--agente">
+          <span class="avatar avatar--agent" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18.5 15.5l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/></svg>
+          </span>
+          <div class="turno__content">
+            <div class="turno__meta"><span class="turno__autor">Agente ASI</span><span class="route route--rag">Asistente</span></div>
+            <div class="bubble">
+              <h3>Hola, ¿en qué puedo ayudarte hoy?</h3>
+              <p>Resuelvo dudas sobre <strong>reglamentos, normativas, formatos, calendarios y trámites</strong> del programa de Administración de Sistemas Informáticos.</p>
+              <ul>
+                <li><strong>Decisiones con reglas:</strong> ¿puedo inscribir la práctica?, ¿procede la cancelación?, ¿cumplo los requisitos de grado? El <em>sistema experto</em> responde con la traza de cada condición.</li>
+                <li><strong>Trámites paso a paso:</strong> matrícula inicial, cancelación de asignaturas y grado, con la fuente de cada paso.</li>
+                <li><strong>Consultas documentales:</strong> notas, calendario, requisitos o formatos, con <span class="cite">F#</span> verificables o abstención si la evidencia no alcanza.</li>
+              </ul>
+              <p class="bubble__nota">Puedes ajustar tu perfil en <strong>Contexto del estudiante</strong> para que el agente decida con tus datos, o dejar «Consulta general» para preguntar libremente.</p>
             </div>
           </div>
-          <div id="resumen-corpus" class="resumen-corpus"></div>
-          <div id="tabla-documentos"></div>
-          <h3 class="subtitulo">Configuraciones de recuperación</h3>
-          <div id="tabla-configuraciones"></div>
+        </article>
+      </div>
+
+      <div class="chat-quick" id="sugerencias" aria-label="Preguntas frecuentes">
+        <button type="button" class="sugerencia">¿Puedo inscribir la práctica académica?</button>
+        <button type="button" class="sugerencia">¿Cómo hago la cancelación de una asignatura?</button>
+        <button type="button" class="sugerencia">¿Cuál es la nota mínima para aprobar?</button>
+        <button type="button" class="sugerencia">¿Qué documentos necesito para la matrícula inicial?</button>
+        <button type="button" class="sugerencia">¿Cuáles son las fechas límite del calendario?</button>
+      </div>
+
+      <form class="composer" id="form-chat">
+        <div class="composer__box">
+          <label class="sr" for="pregunta">Escribe tu pregunta</label>
+          <textarea id="pregunta" name="pregunta" rows="1" maxlength="1200" placeholder="Pregunta sobre reglamentos, trámites o requisitos…" autocomplete="off"></textarea>
+          <button class="send" id="boton-enviar" type="submit" aria-label="Enviar pregunta" title="Enviar (Enter)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5.5 11.5L12 5l6.5 6.5"/></svg>
+          </button>
+        </div>
+        <p class="composer__hint"><kbd>Enter</kbd> para enviar · <kbd>Shift</kbd> + <kbd>Enter</kbd> para una nueva línea</p>
+      </form>
+    </section>
+
+    <!-- Columna lateral: contexto del estudiante -->
+    <aside class="contexto" id="contexto" aria-label="Contexto del estudiante">
+      <div class="contexto__head">
+        <div>
+          <h2>Contexto del estudiante</h2>
+          <p>Sistema experto · decide con reglas</p>
+        </div>
+        <button class="icon-btn" id="cerrar-contexto" type="button" aria-label="Ocultar el contexto del estudiante" title="Ocultar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+
+      <div class="contexto__body">
+        <label class="field" for="selector-perfil">
+          <span>Perfil de ejemplo</span>
+          <select id="selector-perfil">
+            <option value="">Sin perfil / Consulta general</option>
+          </select>
+        </label>
+        <p class="perfil-desc" id="descripcion-perfil">Elige un perfil o ajusta los datos para probar un caso propio.</p>
+
+        <div id="campos-perfil" class="perfil-campos"></div>
+
+        <label class="switch">
+          <input type="checkbox" id="usar-perfil" checked>
+          <span class="switch__pista" aria-hidden="true"></span>
+          <span class="switch__texto">Usar este contexto en el chat</span>
+        </label>
+
+        <div class="contexto__acciones">
+          <button class="btn btn--primary btn--sm" id="boton-evaluar" type="button">Evaluar</button>
+          <button class="btn btn--ghost btn--sm" id="boton-limpiar" type="button">Limpiar</button>
+        </div>
+
+        <div id="resultado-perfil" class="resultado" aria-live="polite"></div>
+
+        <div class="accesos">
+          <h3>Accesos rápidos</h3>
+          <button type="button" class="acceso" data-modal="resumen">
+            <span class="acceso__icono" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z"/><path d="M8.5 9h7M8.5 13h7M8.5 17h4"/></svg>
+            </span>
+            <span class="acceso__texto"><strong>Resumir normativa</strong><small>Un tema en viñetas con citas</small></span>
+            <span class="acceso__flecha" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="acceso" data-modal="reglas">
+            <span class="acceso__icono" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 7h14M7 7l-3 6a3 3 0 006 0zM17 7l-3 6a3 3 0 006 0z"/><path d="M8 21h8"/></svg>
+            </span>
+            <span class="acceso__texto"><strong>Reglas institucionales</strong><small>8 reglas, umbrales y fuentes</small></span>
+            <span class="acceso__flecha" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="acceso" data-modal="corpus">
+            <span class="acceso__icono" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 012-2h13v18H6a2 2 0 01-2-2z"/><path d="M4 7h15"/></svg>
+            </span>
+            <span class="acceso__texto"><strong>Documentos del corpus</strong><small>6 fuentes indexadas y estadísticas</small></span>
+            <span class="acceso__flecha" aria-hidden="true">›</span>
+          </button>
         </div>
       </div>
-    </section>
+    </aside>
+
+    <div class="overlay" id="overlay" hidden></div>
   </main>
 
-  <footer class="pie">
-    <div class="contenedor">
-      <p><strong>Herramienta académica de orientación — Proyecto Final Opción 9 (SIC).</strong> No reemplaza los canales oficiales de la Secretaría ni del Consejo de Facultad.</p>
-      <p class="tenue">Agente ASI · RAG + sistema experto + IA generativa · Universidad Nacional de Colombia, Sede Manizales</p>
-    </div>
+  <!-- ================================== PIE ================================ -->
+  <footer class="footer">
+    <p>Herramienta académica de orientación — Proyecto Final Opción 9 (SIC). No reemplaza los canales oficiales de la Secretaría ni del Consejo de Facultad.</p>
   </footer>
 
+  <!-- ============================ MODAL: RESUMEN =========================== -->
+  <dialog class="modal" id="modal-resumen" aria-labelledby="titulo-modal-resumen">
+    <div class="modal__panel">
+      <header class="modal__head">
+        <div>
+          <p class="modal__eyebrow">Acción rápida · IA generativa</p>
+          <h2 id="titulo-modal-resumen">Resumir normativa sobre un tema</h2>
+          <p class="modal__sub">Busca en los documentos y devuelve viñetas con su fuente. Con clave de OpenRouter redacta el LLM; sin clave usa un resumen extractivo local.</p>
+        </div>
+        <button class="icon-btn" type="button" data-close aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </header>
+      <form id="form-resumen" class="modal__form">
+        <label class="sr" for="tema">Tema a resumir</label>
+        <input id="tema" name="tema" type="text" maxlength="300" placeholder="Ej.: cancelación de asignaturas y mínimo de créditos" required>
+        <button class="btn btn--primary" type="submit">Resumir</button>
+      </form>
+      <div class="chips chips--temas">
+        <button type="button" class="sugerencia sugerencia--tema">cancelación de asignaturas y mínimo de créditos</button>
+        <button type="button" class="sugerencia sugerencia--tema">requisitos de grado</button>
+        <button type="button" class="sugerencia sugerencia--tema">matrícula inicial y documentos</button>
+        <button type="button" class="sugerencia sugerencia--tema">evaluación, nota mínima y aprobación</button>
+      </div>
+      <div id="resultado-resumen" class="modal__result" aria-live="polite"></div>
+    </div>
+  </dialog>
+
+  <!-- ============================ MODAL: REGLAS ============================ -->
+  <dialog class="modal modal--wide" id="modal-reglas" aria-labelledby="titulo-modal-reglas">
+    <div class="modal__panel">
+      <header class="modal__head">
+        <div>
+          <p class="modal__eyebrow">Sistema experto · determinístico</p>
+          <h2 id="titulo-modal-reglas">Reglas institucionales</h2>
+          <p class="modal__sub">Cada regla cita el documento y el localizador que la sustenta. Los umbrales viven en <code>data/parametros.json</code>.</p>
+        </div>
+        <button class="icon-btn" type="button" data-close aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </header>
+      <div id="lista-reglas" class="modal__body lista-reglas"></div>
+      <div id="tabla-parametros" class="modal__body"></div>
+    </div>
+  </dialog>
+
+  <!-- ============================ MODAL: CORPUS ============================ -->
+  <dialog class="modal modal--wide" id="modal-corpus" aria-labelledby="titulo-modal-corpus">
+    <div class="modal__panel">
+      <header class="modal__head">
+        <div>
+          <p class="modal__eyebrow">RAG · índice FAISS + recuperación híbrida R2</p>
+          <h2 id="titulo-modal-corpus">Documentos del corpus</h2>
+          <p class="modal__sub">Fuentes institucionales indexadas, estadísticas de ingesta y configuraciones de recuperación.</p>
+        </div>
+        <button class="icon-btn" type="button" data-close aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </header>
+      <div class="modal__body">
+        <div id="resumen-corpus" class="resumen-corpus"></div>
+        <div id="tabla-documentos"></div>
+        <h3 class="subtitulo">Configuraciones de recuperación</h3>
+        <div id="tabla-configuraciones"></div>
+      </div>
+    </div>
+  </dialog>
+
   <noscript>
-    <div class="contenedor"><p class="aviso">Este asistente necesita JavaScript para funcionar.</p></div>
+    <p class="aviso-noscript">Este asistente necesita JavaScript para funcionar.</p>
   </noscript>
 
   <script src="/static/js/app.js" defer></script>

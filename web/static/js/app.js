@@ -1,6 +1,6 @@
 /* ==========================================================================
-   Agente ASI · lógica de la interfaz (JavaScript vanilla)
-   Sin dependencias externas. Consume los endpoints de web/app.py.
+   Agente ASI · interfaz web (JavaScript vanilla)
+   Chat-first: conversación, contexto del estudiante y modales de consulta.
    ========================================================================== */
 (() => {
   "use strict";
@@ -10,14 +10,20 @@
 
   const esc = (valor) =>
     String(valor ?? "").replace(/[&<>"']/g, (c) => ({
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;",
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
     }[c]));
 
-  const estado = { perfiles: [], perfilId: null, explorador: false };
+  const estado = {
+    perfiles: [],
+    perfilId: null,
+    enviando: false,
+    turnoEvaluacion: 0,
+    reglasCargadas: false,
+    corpusCargado: false,
+  };
+
+  const MOVIL = window.matchMedia("(max-width: 1024px)");
+  const cajaMensajes = $("#mensajes");
 
   /* ------------------------------------------------------------------ */
   /* Utilidades                                                          */
@@ -28,11 +34,7 @@
       ...opciones,
     });
     let datos = null;
-    try {
-      datos = await respuesta.json();
-    } catch {
-      datos = null;
-    }
+    try { datos = await respuesta.json(); } catch { datos = null; }
     if (!respuesta.ok) {
       const detalle = datos && datos.detail
         ? (typeof datos.detail === "string" ? datos.detail : JSON.stringify(datos.detail))
@@ -42,20 +44,8 @@
     return datos;
   }
 
-  function insignia(texto, clase = "neutra") {
-    return `<span class="insignia insignia--${clase}">${esc(texto)}</span>`;
-  }
-
-  function fijarInsignia(selector, texto, clase) {
-    const el = $(selector);
-    if (!el) return;
-    el.className = `insignia insignia--${clase}`;
-    el.textContent = texto;
-  }
-
-  function numero(valor) {
-    return new Intl.NumberFormat("es-CO").format(valor ?? 0);
-  }
+  const numero = (valor) => new Intl.NumberFormat("es-CO").format(valor ?? 0);
+  const hora = () => new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" });
 
   function formatearValor(valor) {
     if (valor === null || valor === undefined) return '<span class="nd">sin dato</span>';
@@ -72,7 +62,7 @@
     return texto
       .replace(/`([^`]+)`/g, "<code>$1</code>")
       .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-      .replace(/\[(F\d+|R\d+|Paso \d+)\]/g, '<span class="cita">$1</span>')
+      .replace(/\[(F\d+|R\d+|Paso \d+)\]/g, '<span class="cite">$1</span>')
       .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
   }
 
@@ -83,36 +73,20 @@
     let parrafo = [];
 
     const cerrar = () => {
-      if (lista) {
-        salida.push(`</${lista}>`);
-        lista = null;
-      }
-      if (parrafo.length) {
-        salida.push(`<p>${parrafo.join("<br>")}</p>`);
-        parrafo = [];
-      }
+      if (lista) { salida.push(`</${lista}>`); lista = null; }
+      if (parrafo.length) { salida.push(`<p>${parrafo.join("<br>")}</p>`); parrafo = []; }
     };
 
     for (const linea of lineas) {
       const t = linea.trim();
-      if (!t) {
-        cerrar();
-        continue;
-      }
-      if (/^-{3,}$/.test(t)) {
-        cerrar();
-        salida.push("<hr>");
-        continue;
-      }
+      if (!t) { cerrar(); continue; }
+      if (/^-{3,}$/.test(t)) { cerrar(); salida.push("<hr>"); continue; }
+
       const ul = t.match(/^[-•]\s+(.*)$/);
       const ol = t.match(/^\d+[.)]\s+(.*)$/);
       if (ul || ol) {
         const tipo = ul ? "ul" : "ol";
-        if (lista !== tipo) {
-          cerrar();
-          salida.push(`<${tipo}>`);
-          lista = tipo;
-        }
+        if (lista !== tipo) { cerrar(); salida.push(`<${tipo}>`); lista = tipo; }
         salida.push(`<li>${inline(ul ? ul[1] : ol[1])}</li>`);
         continue;
       }
@@ -132,33 +106,35 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* Fuentes y traza                                                     */
+  /* Fuentes, reglas y auditoría                                         */
   /* ------------------------------------------------------------------ */
   function fuentesHTML(fuentes) {
     if (!fuentes || !fuentes.length) return "";
-    const items = fuentes.map((f) => {
+    return `<div class="fuentes">${fuentes.map((f) => {
       const score = typeof f.score === "number" ? ` · score ${f.score.toFixed(4)}` : "";
-      const cita = f.cita ? `<br><em>${esc(f.cita)}</em>` : "";
-      const extracto = f.extracto ? `<p class="extracto">${esc(f.extracto)}</p>` : "";
-      return `<li><span class="cita">${esc(f.etiqueta || "F")}</span>
-        <strong>${esc(f.archivo || "—")}</strong> · ${esc(f.localizador || "—")}${score}${cita}${extracto}</li>`;
-    }).join("");
-    return `<details class="desplegable">
-      <summary>Fuentes citadas <span class="contador">${fuentes.length}</span></summary>
-      <ul class="fuentes">${items}</ul>
-    </details>`;
+      const cita = f.cita ? `<p class="fuente__extracto">${esc(f.cita)}</p>` : "";
+      const extracto = f.extracto ? `<p class="fuente__extracto">${esc(f.extracto)}</p>` : "";
+      return `<div class="fuente">
+        <span class="fuente__cita">${esc(f.etiqueta || "F")}</span>
+        <div>
+          <strong>${esc(f.archivo || "—")}</strong>
+          <span class="fuente__loc">${esc(f.localizador || "—")}${score}</span>
+          ${cita}${extracto}
+        </div>
+      </div>`;
+    }).join("")}</div>`;
   }
 
   const ESTADOS = {
-    aplicada: ["Aplicada", "verde"],
-    alternativa: ["Alternativa", "ambar"],
-    datos_faltantes: ["Datos faltantes", "ambar"],
-    no_configurada: ["Sin configurar", "rojo"],
-    conflicto: ["Conflicto", "rojo"],
+    aplicada: ["Aplicada", "aplicada"],
+    alternativa: ["Alternativa", "alternativa"],
+    datos_faltantes: ["Datos faltantes", "datos_faltantes"],
+    no_configurada: ["Sin configurar", "no_configurada"],
+    conflicto: ["Conflicto", "conflicto"],
   };
 
   function reglaHTML(regla) {
-    const [textoEstado, claseEstado] = ESTADOS[regla.estado] || [regla.estado, "neutra"];
+    const [textoEstado, claseEstado] = ESTADOS[regla.estado] || [regla.estado, "datos_faltantes"];
     const condiciones = regla.condiciones || [];
     const filas = condiciones.map((c) => {
       const marca = c.resultado === true
@@ -189,7 +165,7 @@
 
     return `<div class="regla">
       <div class="regla__cabecera">
-        ${insignia(textoEstado, claseEstado)}
+        <span class="estado estado--${claseEstado}">${esc(textoEstado)}</span>
         <span class="regla__id">${esc(regla.id)}</span>
         <span class="regla__nombre">${esc(regla.nombre)}</span>
       </div>
@@ -199,125 +175,182 @@
     </div>`;
   }
 
-  function trazaHTML(reglas, abierta = false) {
+  function trazaHTML(reglas) {
     const relevantes = (reglas || []).filter((r) => r.estado !== "no_aplica");
     if (!relevantes.length) return "";
-    return `<details class="desplegable"${abierta ? " open" : ""}>
-      <summary>Traza de reglas evaluadas <span class="contador">${relevantes.length}</span></summary>
-      <div class="traza">${relevantes.map(reglaHTML).join("")}</div>
+    return `<div class="traza">${relevantes.map(reglaHTML).join("")}</div>`;
+  }
+
+  function auditoriaHTML(datos) {
+    const fuentes = datos.fuentes || [];
+    const reglas = (datos.reglas || []).filter((r) => r.estado !== "no_aplica");
+    if (!fuentes.length && !reglas.length) return "";
+
+    const partes = [];
+    if (fuentes.length) {
+      partes.push(`<div class="audit__bloque"><h4>Fuentes verificadas</h4>${fuentesHTML(fuentes)}</div>`);
+    }
+    if (reglas.length) {
+      partes.push(`<div class="audit__bloque"><h4>Trazabilidad de reglas</h4>${trazaHTML(reglas)}</div>`);
+    }
+    const cuenta = [fuentes.length ? `${fuentes.length} fuente(s)` : "", reglas.length ? `${reglas.length} regla(s)` : ""]
+      .filter(Boolean).join(" · ");
+
+    return `<details class="audit">
+      <summary>Ver fuentes verificadas <span class="cite">[F#]</span> y trazabilidad de reglas
+        <span class="audit__count">${cuenta}</span>
+      </summary>
+      <div class="audit__content">${partes.join("")}</div>
     </details>`;
   }
 
   /* ------------------------------------------------------------------ */
   /* Chat                                                                */
   /* ------------------------------------------------------------------ */
-  const cajaMensajes = $("#mensajes");
+  const AVATAR_AGENTE = `<span class="avatar avatar--agent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18.5 15.5l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/></svg></span>`;
+  const AVATAR_USUARIO = `<span class="avatar avatar--user" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.2"/><path d="M5 20c.8-3.4 3.6-5.2 7-5.2s6.2 1.8 7 5.2"/></svg></span>`;
 
-  function agregarMensaje(tipo, contenido) {
+  function etiquetaRuta(ruta) {
+    if (/experto/i.test(ruta || "")) return ["Sistema Experto", "experto"];
+    if (/procedimiento/i.test(ruta || "")) return ["Procedimiento", "procedimiento"];
+    if (/rag|documental/i.test(ruta || "")) return ["Consulta RAG", "rag"];
+    return [ruta || "Asistente", "neutra"];
+  }
+
+  function agregarTurno(rol, metaHTML, cuerpoHTML) {
     const articulo = document.createElement("article");
-    articulo.className = `mensaje mensaje--${tipo}`;
-    const autor = tipo === "usuario" ? "Tú" : tipo === "error" ? "Aviso" : "Agente ASI";
-    articulo.innerHTML = `<div class="mensaje__autor">${autor}</div>
-      <div class="mensaje__cuerpo">${contenido}</div>`;
+    articulo.className = `turno turno--${rol}`;
+    if (rol === "usuario") {
+      articulo.innerHTML = `<div class="turno__content">
+          <div class="turno__meta">${metaHTML}</div>
+          ${cuerpoHTML}
+        </div>${AVATAR_USUARIO}`;
+    } else {
+      articulo.innerHTML = `${AVATAR_AGENTE}
+        <div class="turno__content">
+          <div class="turno__meta">${metaHTML}</div>
+          ${cuerpoHTML}
+        </div>`;
+    }
     cajaMensajes.appendChild(articulo);
     cajaMensajes.scrollTop = cajaMensajes.scrollHeight;
     return articulo;
   }
 
+  function turnoUsuario(pregunta) {
+    return agregarTurno(
+      "usuario",
+      `<span class="turno__autor">Tú</span><time>${hora()}</time>`,
+      `<div class="bubble bubble--usuario"><p>${esc(pregunta)}</p></div>`
+    );
+  }
+
+  function turnoAgente(metaHTML, cuerpoHTML) {
+    return agregarTurno("agente", metaHTML, cuerpoHTML);
+  }
+
+  function indicador() {
+    return turnoAgente(
+      `<span class="turno__autor">Agente ASI</span><time>${hora()}</time>`,
+      `<div class="bubble"><span class="indicador"><span class="dots"><i></i><i></i><i></i></span>Consultando reglamentos y reglas…</span></div>`
+    );
+  }
+
   function renderRespuesta(datos) {
-    let claseRuta = "ambar";
-    if (datos.modo === "experto" || datos.modo === "experto_sin_datos") claseRuta = "verde";
-    else if (datos.modo === "procedimiento") claseRuta = "azul";
+    const [etiqueta, clase] = etiquetaRuta(datos.ruta || datos.modo);
+    const motor = datos.llm_usado
+      ? "Redactado con IA generativa"
+      : "Respuesta determinística";
 
-    const llm = datos.llm_usado
-      ? insignia("Redactado por LLM", "neutra")
-      : insignia("Determinístico / extractivo", "neutra");
+    const meta = `<span class="route route--${clase}">${esc(etiqueta)}</span>
+      <span class="turno__motor">${motor}</span>
+      <time>${hora()}</time>`;
 
-    const html = `
-      <div class="mensaje__meta">
-        ${insignia(datos.ruta || "RAG", claseRuta)}
-        ${llm}
-        ${datos.dominio && datos.dominio !== "general" ? insignia(`Dominio: ${datos.dominio}`, "neutra") : ""}
-      </div>
-      ${markdown(datos.respuesta || "")}
-      ${datos.aviso ? `<p class="aviso">${esc(datos.aviso)}</p>` : ""}
-      ${fuentesHTML(datos.fuentes)}
-      ${trazaHTML(datos.reglas)}
-    `;
-    agregarMensaje("sistema", html);
+    const aviso = datos.aviso ? `<p class="aviso">${esc(datos.aviso)}</p>` : "";
+    const cuerpo = `<div class="bubble">${markdown(datos.respuesta || "")}${aviso}</div>${auditoriaHTML(datos)}`;
+    turnoAgente(meta, cuerpo);
   }
 
   async function enviarPregunta(texto) {
+    if (estado.enviando) return;
     const pregunta = String(texto ?? $("#pregunta").value).trim();
     if (!pregunta) return;
 
-    agregarMensaje("usuario", `<p>${esc(pregunta)}</p>`);
+    $("#sugerencias").classList.add("oculta");
+    turnoUsuario(pregunta);
     $("#pregunta").value = "";
-    const espera = agregarMensaje(
-      "sistema",
-      '<div class="cargando">Consultando reglas, procedimientos y documentos…</div>'
-    );
-    fijarInsignia("#insignia-chat", "Consultando…", "ambar");
+    ajustarTextarea();
+    const espera = indicador();
+
+    estado.enviando = true;
     $("#boton-enviar").disabled = true;
 
     try {
       const cuerpo = { pregunta };
-      const hechos = leerFormulario();
-      if ($("#usar-perfil").checked && Object.keys(hechos).length) cuerpo.hechos = hechos;
+      if ($("#usar-perfil").checked) {
+        const hechos = leerFormulario();
+        if (Object.keys(hechos).length) cuerpo.hechos = hechos;
+      }
       const datos = await api("/api/chat", { method: "POST", body: JSON.stringify(cuerpo) });
       espera.remove();
       renderRespuesta(datos);
-      fijarInsignia("#insignia-chat", "Respuesta lista", "verde");
     } catch (error) {
       espera.remove();
-      agregarMensaje(
-        "error",
-        `<p>No se pudo completar la consulta.</p><p class="tenue">${esc(error.message)}</p>`
+      turnoAgente(
+        `<span class="route route--neutra">Aviso</span><time>${hora()}</time>`,
+        `<div class="bubble"><p class="aviso aviso--error">No se pudo completar la consulta: ${esc(error.message)}</p></div>`
       );
-      fijarInsignia("#insignia-chat", "Error", "rojo");
     } finally {
+      estado.enviando = false;
       $("#boton-enviar").disabled = false;
+      $("#pregunta").focus();
     }
   }
 
+  function ajustarTextarea() {
+    const area = $("#pregunta");
+    area.style.height = "auto";
+    area.style.height = `${Math.min(area.scrollHeight, 132)}px`;
+  }
+
   /* ------------------------------------------------------------------ */
-  /* Perfil estudiantil                                                  */
+  /* Contexto del estudiante                                             */
   /* ------------------------------------------------------------------ */
   const CAMPOS = [
-    { grupo: "Solicitud", clave: "solicitud.tipo", etiqueta: "Trámite solicitado", tipo: "select",
+    { grupo: "Solicitud", clave: "solicitud.tipo", etiqueta: "Trámite", tipo: "select", ancho: true,
       opciones: [["", "Sin dato"], ["practica", "Práctica"], ["cancelacion", "Cancelación"], ["grado", "Grado"], ["matricula_inicial", "Matrícula inicial"]] },
-    { grupo: "Solicitud", clave: "solicitud.aprobacion_consejo", etiqueta: "Aprobación del Consejo de Facultad", tipo: "booleano" },
     { grupo: "Créditos", clave: "creditos.aprobados", etiqueta: "Créditos aprobados", tipo: "numero", min: 0, max: 400 },
-    { grupo: "Créditos", clave: "creditos.totales", etiqueta: "Créditos totales del plan", tipo: "numero", min: 0, max: 400 },
-    { grupo: "Créditos", clave: "creditos.profesionales_aprobados", etiqueta: "Aprobados del componente profesional", tipo: "numero", min: 0, max: 400 },
-    { grupo: "Créditos", clave: "creditos.profesionales_totales", etiqueta: "Totales del componente profesional", tipo: "numero", min: 0, max: 400 },
-    { grupo: "Créditos", clave: "creditos.resultantes", etiqueta: "Créditos resultantes (cancelación)", tipo: "numero", min: 0, max: 400 },
-    { grupo: "Periodo", clave: "periodo.pct_transcurrido", etiqueta: "Porcentaje del periodo transcurrido (%)", tipo: "numero", min: 0, max: 100 },
-    { grupo: "Asignatura", clave: "asignatura.nota", etiqueta: "Nota de la asignatura", tipo: "numero", min: 0, max: 5, paso: 0.1 },
-    { grupo: "Asignatura", clave: "asignatura.evaluaciones_ordinarias", etiqueta: "Evaluaciones ordinarias presentadas", tipo: "numero", min: 0, max: 30 },
-    { grupo: "Estudiante", clave: "estudiante.matriculado", etiqueta: "Matrícula vigente", tipo: "booleano" },
-    { grupo: "Matrícula", clave: "documentos.identidad", etiqueta: "Documento de identidad", tipo: "booleano" },
-    { grupo: "Matrícula", clave: "documentos.registro_civil", etiqueta: "Registro civil", tipo: "booleano" },
-    { grupo: "Matrícula", clave: "pago.realizado", etiqueta: "Pago de matrícula realizado", tipo: "booleano" },
-    { grupo: "Grado", clave: "requisitos.adicionales", etiqueta: "Requisitos adicionales de grado", tipo: "booleano" },
+    { grupo: "Créditos", clave: "creditos.totales", etiqueta: "Créditos del plan", tipo: "numero", min: 0, max: 400 },
+    { grupo: "Créditos", clave: "creditos.profesionales_aprobados", etiqueta: "Aprobados del componente", tipo: "numero", min: 0, max: 400 },
+    { grupo: "Créditos", clave: "creditos.profesionales_totales", etiqueta: "Totales del componente", tipo: "numero", min: 0, max: 400 },
+    { grupo: "Créditos", clave: "creditos.resultantes", etiqueta: "Créditos resultantes", tipo: "numero", min: 0, max: 400, solo: ["cancelacion"] },
+    { grupo: "Periodo", clave: "periodo.pct_transcurrido", etiqueta: "Periodo transcurrido (%)", tipo: "numero", min: 0, max: 100, ancho: true, solo: ["cancelacion"] },
+    { grupo: "Solicitud", clave: "solicitud.aprobacion_consejo", etiqueta: "Aprobación del Consejo", tipo: "booleano", ancho: true, solo: ["cancelacion"] },
+    { grupo: "Asignatura", clave: "asignatura.nota", etiqueta: "Nota de la asignatura", tipo: "numero", min: 0, max: 5, paso: 0.1, solo: ["", "nota"] },
+    { grupo: "Asignatura", clave: "asignatura.evaluaciones_ordinarias", etiqueta: "Evaluaciones presentadas", tipo: "numero", min: 0, max: 30, solo: ["", "nota"] },
+    { grupo: "Estudiante", clave: "estudiante.matriculado", etiqueta: "Matrícula vigente", tipo: "booleano", ancho: true, solo: ["practica", "grado"] },
+    { grupo: "Matrícula", clave: "documentos.identidad", etiqueta: "Documento de identidad", tipo: "booleano", solo: ["matricula_inicial"] },
+    { grupo: "Matrícula", clave: "documentos.registro_civil", etiqueta: "Registro civil", tipo: "booleano", solo: ["matricula_inicial"] },
+    { grupo: "Matrícula", clave: "pago.realizado", etiqueta: "Pago realizado", tipo: "booleano", ancho: true, solo: ["matricula_inicial"] },
+    { grupo: "Grado", clave: "requisitos.adicionales", etiqueta: "Requisitos adicionales cumplidos", tipo: "booleano", ancho: true, solo: ["grado"] },
   ];
 
   function campoHTML(campo) {
     const id = `f-${campo.clave.replace(/\./g, "-")}`;
     const atributos = `id="${id}" data-clave="${campo.clave}" data-tipo="${campo.tipo}"`;
+    const clases = `field${campo.ancho ? " field--ancho" : ""}`;
     if (campo.tipo === "select" || campo.tipo === "booleano") {
       const opciones = campo.tipo === "booleano"
         ? [["", "Sin dato"], ["true", "Sí"], ["false", "No"]]
         : campo.opciones;
-      return `<label class="campo" for="${id}">
+      return `<label class="${clases}" data-grupo="${campo.grupo}" data-campo="${campo.clave}" for="${id}">
         <span>${esc(campo.etiqueta)}</span>
         <select ${atributos}>${opciones.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("")}</select>
       </label>`;
     }
-    const paso = campo.paso ?? 1;
-    return `<label class="campo" for="${id}">
+    return `<label class="${clases}" data-grupo="${campo.grupo}" data-campo="${campo.clave}" for="${id}">
       <span>${esc(campo.etiqueta)}</span>
-      <input type="number" inputmode="decimal" step="${paso}" min="${campo.min ?? ""}" max="${campo.max ?? ""}" ${atributos}>
+      <input type="number" inputmode="decimal" step="${campo.paso ?? 1}" min="${campo.min ?? ""}" max="${campo.max ?? ""}" ${atributos}>
     </label>`;
   }
 
@@ -329,13 +362,17 @@
       grupos.get(campo.grupo).push(campo);
     }
     contenedor.innerHTML = Array.from(grupos.entries()).map(([grupo, campos]) => `
-      <fieldset>
+      <fieldset data-grupo="${esc(grupo)}">
         <legend>${esc(grupo)}</legend>
         ${campos.map(campoHTML).join("")}
       </fieldset>`).join("");
 
-    contenedor.addEventListener("input", () => marcarEditado());
-    contenedor.addEventListener("change", () => marcarEditado());
+    contenedor.addEventListener("input", () => { marcarEditado(); programarEvaluacion(); });
+    contenedor.addEventListener("change", (evento) => {
+      marcarEditado();
+      if (evento.target.dataset.clave === "solicitud.tipo") actualizarVisibilidad();
+      programarEvaluacion(0);
+    });
   }
 
   function marcarEditado() {
@@ -346,14 +383,24 @@
       "Perfil editado en vivo: el motor evalúa exactamente los datos del formulario.";
   }
 
+  function actualizarVisibilidad() {
+    const tipo = ($("#campos-perfil [data-clave='solicitud.tipo']") || {}).value ?? "";
+    $$("#campos-perfil label[data-campo]").forEach((etiqueta) => {
+      const campo = CAMPOS.find((c) => c.clave === etiqueta.dataset.campo);
+      const visible = !campo?.solo || campo.solo.includes(tipo);
+      etiqueta.hidden = !visible;
+    });
+    $$("#campos-perfil fieldset").forEach((fieldset) => {
+      const visibles = $$("label[data-campo]", fieldset).filter((l) => !l.hidden);
+      fieldset.hidden = visibles.length === 0;
+    });
+  }
+
   function aplanar(objeto, prefijo = "", salida = {}) {
     for (const [clave, valor] of Object.entries(objeto || {})) {
       const nombre = `${prefijo}${clave}`;
-      if (valor && typeof valor === "object" && !Array.isArray(valor)) {
-        aplanar(valor, `${nombre}.`, salida);
-      } else {
-        salida[nombre] = valor;
-      }
+      if (valor && typeof valor === "object" && !Array.isArray(valor)) aplanar(valor, `${nombre}.`, salida);
+      else salida[nombre] = valor;
     }
     return salida;
   }
@@ -362,18 +409,15 @@
     const partes = ruta.split(".");
     let actual = objeto;
     partes.forEach((parte, indice) => {
-      if (indice === partes.length - 1) {
-        actual[parte] = valor;
-      } else {
-        actual[parte] = actual[parte] || {};
-        actual = actual[parte];
-      }
+      if (indice === partes.length - 1) actual[parte] = valor;
+      else { actual[parte] = actual[parte] || {}; actual = actual[parte]; }
     });
   }
 
   function leerFormulario() {
     const hechos = {};
     $$("#campos-perfil [data-clave]").forEach((el) => {
+      if (el.closest("label")?.hidden) return;
       const valor = el.value.trim();
       if (valor === "") return;
       let convertido = valor;
@@ -394,6 +438,7 @@
       const valor = planos[el.dataset.clave];
       el.value = valor === undefined || valor === null ? "" : String(valor);
     });
+    actualizarVisibilidad();
   }
 
   function renderResultado(datos) {
@@ -402,64 +447,68 @@
     const reglas = resultado.reglas || [];
     const aplicadas = reglas.filter((r) => r.estado === "aplicada" || r.estado === "alternativa");
 
-    const veredictos = aplicadas
+    const decisiones = aplicadas
       .filter((r) => r.conclusion && r.conclusion.campo)
       .map((r) => {
         const etiqueta = (datos.etiquetas || {})[r.conclusion.campo] || r.conclusion.campo;
         const valor = r.conclusion.valor;
         const clase = valor === true ? "si" : valor === false ? "no" : "duda";
         const texto = valor === true ? "Sí" : valor === false ? "No" : String(valor);
-        return `<li class="veredicto veredicto--${clase}">
-          <div><strong>${esc(etiqueta)}</strong><span>${esc(texto)}</span></div>
+        return `<li class="decision decision--${clase}">
+          <span>${esc(etiqueta)}</span><strong>${esc(texto)}</strong>
         </li>`;
       }).join("");
 
     const faltantes = resultado.faltantes || [];
-    const etiquetasFaltantes = faltantes.length
-      ? `<p class="tenue" style="font-size:.8rem;margin:.2rem 0 .35rem">Datos faltantes (el motor no los inventa):</p>
+    const bloqueFaltantes = faltantes.length
+      ? `<p class="faltantes">Faltan datos; el motor no los inventa:</p>
          <div class="etiquetas-faltantes">${faltantes.map((f) => `<span class="etiqueta-faltante">${esc(f)}</span>`).join("")}</div>`
       : "";
 
     const noConfiguradas = resultado.no_configuradas || [];
-    const avisoConfig = noConfiguradas.length
+    const bloqueConfig = noConfiguradas.length
       ? `<p class="aviso">Umbrales sin configurar: ${noConfiguradas.map(esc).join(", ")}.</p>`
       : "";
 
+    const traza = trazaHTML(reglas);
+
     contenedor.innerHTML = `
-      <div class="mensaje__meta">
-        ${insignia("Motor de reglas", "verde")}
-        ${insignia(`${aplicadas.length} regla(s) concluyente(s)`, "neutra")}
-      </div>
-      ${veredictos ? `<ul class="veredictos">${veredictos}</ul>` : '<p class="tenue">Ninguna regla concluyó con estos datos.</p>'}
-      ${etiquetasFaltantes}
-      ${avisoConfig}
-      ${trazaHTML(reglas, true)}
+      <p class="resultado__titulo">Decisión del motor de reglas</p>
+      ${decisiones ? `<ul class="decisiones">${decisiones}</ul>` : '<p class="faltantes">Ninguna regla concluyó con estos datos.</p>'}
+      ${bloqueFaltantes}
+      ${bloqueConfig}
+      ${traza ? `<details class="mini-traza"><summary>Ver trazabilidad de reglas</summary>${traza}</details>` : ""}
     `;
   }
 
-  let turnoEvaluacion = 0;
+  let temporizadorEval = null;
+  function programarEvaluacion(retardo = 380) {
+    window.clearTimeout(temporizadorEval);
+    temporizadorEval = window.setTimeout(evaluarPerfil, retardo);
+  }
 
   async function evaluarPerfil() {
     const hechos = leerFormulario();
     if (!Object.keys(hechos).length) {
       $("#resultado-perfil").innerHTML =
-        '<p class="aviso">Escriba al menos un dato o elija un perfil de ejemplo.</p>';
+        '<p class="aviso">Escribe al menos un dato o elige un perfil de ejemplo.</p>';
       return;
     }
-    const turno = ++turnoEvaluacion;
+    const turno = ++estado.turnoEvaluacion;
     const boton = $("#boton-evaluar");
     boton.disabled = true;
-    $("#resultado-perfil").innerHTML = '<div class="cargando">Evaluando reglas…</div>';
+    $("#resultado-perfil").innerHTML =
+      '<div class="cargando-texto"><span class="spinner"></span>Evaluando reglas…</div>';
     try {
       const datos = await api("/api/evaluar", { method: "POST", body: JSON.stringify({ hechos }) });
-      if (turno !== turnoEvaluacion) return; // llegó una respuesta más reciente
+      if (turno !== estado.turnoEvaluacion) return;
       renderResultado(datos);
     } catch (error) {
-      if (turno === turnoEvaluacion) {
-        $("#resultado-perfil").innerHTML = `<p class="aviso">${esc(error.message)}</p>`;
+      if (turno === estado.turnoEvaluacion) {
+        $("#resultado-perfil").innerHTML = `<p class="aviso aviso--error">${esc(error.message)}</p>`;
       }
     } finally {
-      if (turno === turnoEvaluacion) boton.disabled = false;
+      if (turno === estado.turnoEvaluacion) boton.disabled = false;
     }
   }
 
@@ -467,7 +516,8 @@
     estado.perfilId = id;
     const perfil = estado.perfiles.find((p) => p.id === id);
     if (!perfil) {
-      $("#descripcion-perfil").textContent = "Elige un perfil o edita los campos para probar un caso propio.";
+      $("#descripcion-perfil").textContent =
+        "Sin perfil: el chat responde en modo general. Ajusta los datos para probar decisiones con reglas.";
       rellenarFormulario({});
       $("#resultado-perfil").innerHTML = "";
       return;
@@ -482,59 +532,84 @@
       const datos = await api("/api/perfiles");
       estado.perfiles = datos.perfiles || [];
       const selector = $("#selector-perfil");
-      selector.innerHTML = '<option value="">Personalizado</option>' + estado.perfiles
+      selector.innerHTML = '<option value="">Sin perfil / Consulta general</option>' + estado.perfiles
         .map((p) => `<option value="${esc(p.id)}">${esc(p.id)}</option>`)
         .join("");
-      const inicial = estado.perfiles.some((p) => p.id === "practica_ok")
-        ? "practica_ok"
-        : estado.perfiles[0]?.id;
-      if (inicial) {
-        selector.value = inicial;
-        aplicarPerfil(inicial);
-      }
+      const inicial = estado.perfiles.some((p) => p.id === "practica_ok") ? "practica_ok" : "";
+      selector.value = inicial;
+      aplicarPerfil(inicial);
     } catch (error) {
       $("#descripcion-perfil").textContent = `No se pudieron cargar los perfiles: ${error.message}`;
     }
   }
 
   /* ------------------------------------------------------------------ */
-  /* Resumidor                                                           */
+  /* Contexto: mostrar / ocultar                                          */
   /* ------------------------------------------------------------------ */
+  function alternarContexto(mostrar) {
+    $("#app").classList.toggle("contexto-oculto", !mostrar);
+    $("#toggle-contexto").setAttribute("aria-expanded", String(mostrar));
+    $("#overlay").hidden = !(mostrar && MOVIL.matches);
+  }
+
+  function contextoVisible() {
+    return !$("#app").classList.contains("contexto-oculto");
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Modales                                                             */
+  /* ------------------------------------------------------------------ */
+  function abrirModal(nombre) {
+    const dialogo = $(`#modal-${nombre}`);
+    if (!dialogo) return;
+    if (nombre === "reglas") cargarReglas();
+    if (nombre === "corpus") cargarCorpus();
+    if (!dialogo.open) dialogo.showModal();
+    if (nombre === "resumen") window.setTimeout(() => $("#tema").focus(), 50);
+  }
+
+  function conectarModales() {
+    $$("[data-modal]").forEach((boton) => {
+      boton.addEventListener("click", () => abrirModal(boton.dataset.modal));
+    });
+    $$(".modal").forEach((dialogo) => {
+      $$("[data-close]", dialogo).forEach((boton) => boton.addEventListener("click", () => dialogo.close()));
+      dialogo.addEventListener("click", (evento) => {
+        if (evento.target === dialogo) dialogo.close();
+      });
+    });
+  }
+
+  /* ---------------------------- Resumidor ---------------------------- */
   async function resumir(tema) {
     const consulta = String(tema ?? $("#tema").value).trim();
     if (!consulta) return;
 
     const contenedor = $("#resultado-resumen");
-    contenedor.innerHTML = '<div class="cargando">Buscando en los documentos y resumiendo…</div>';
-    fijarInsignia("#insignia-resumen", "Consultando…", "ambar");
+    contenedor.innerHTML = '<div class="cargando-texto"><span class="spinner"></span>Buscando en los documentos y resumiendo…</div>';
 
     try {
       const datos = await api("/api/resumen", { method: "POST", body: JSON.stringify({ tema: consulta }) });
       const llm = datos.modo === "llm";
       const meta = [
-        llm ? insignia("Resumen con LLM", "verde") : insignia("Resumen extractivo local", "ambar"),
-        insignia(`${datos.tokens_contexto} tokens de contexto`, "neutra"),
-        datos.truncado ? insignia("Contexto truncado", "ambar") : "",
-        llm && datos.tiempo_generacion_s ? insignia(`${datos.tiempo_generacion_s.toFixed(2)} s`, "neutra") : "",
+        llm ? '<span class="route route--experto">Resumen con IA generativa</span>' : '<span class="route route--procedimiento">Resumen extractivo local</span>',
+        `<span class="route route--neutra">${datos.tokens_contexto} tokens</span>`,
+        datos.truncado ? '<span class="route route--procedimiento">Contexto truncado</span>' : "",
       ].join("");
 
       contenedor.innerHTML = `
         <div class="resumen-cabecera">${meta}</div>
         <div class="resumen-texto">${markdown(datos.resumen || "Sin resultados.")}</div>
         ${datos.aviso ? `<p class="aviso">${esc(datos.aviso)}</p>` : ""}
-        ${fuentesHTML(datos.fragmentos)}
         <p class="resumen-meta">Consulta: «${esc(datos.consulta)}» · ${(datos.fragmentos || []).length} fragmento(s) usados.</p>
+        ${(datos.fragmentos || []).length ? `<details class="audit"><summary>Ver fuentes verificadas <span class="cite">[F#]</span><span class="audit__count">${datos.fragmentos.length} fuente(s)</span></summary><div class="audit__content">${fuentesHTML(datos.fragmentos)}</div></details>` : ""}
       `;
-      fijarInsignia("#insignia-resumen", llm ? "Resumen con LLM" : "Modo extractivo", llm ? "verde" : "ambar");
     } catch (error) {
-      contenedor.innerHTML = `<p class="aviso">${esc(error.message)}</p>`;
-      fijarInsignia("#insignia-resumen", "Error", "rojo");
+      contenedor.innerHTML = `<p class="aviso aviso--error">${esc(error.message)}</p>`;
     }
   }
 
-  /* ------------------------------------------------------------------ */
-  /* Explorador de reglas y corpus                                       */
-  /* ------------------------------------------------------------------ */
+  /* ------------------------------ Reglas ----------------------------- */
   function resolverParametro(parametros, ruta) {
     return String(ruta || "").split(".").reduce((valor, parte) => (
       valor && typeof valor === "object" ? valor[parte] : undefined
@@ -543,22 +618,18 @@
 
   function renderReglas(datos) {
     const reglas = datos.reglas || [];
-    $("#insignia-reglas").textContent = `${reglas.length} reglas · ${(datos.procedimientos || []).length} procedimientos`;
-
     $("#lista-reglas").innerHTML = reglas.map((regla) => {
       const umbrales = (regla.requiere || [])
         .filter((c) => c.parametro)
-        .map((c) => {
-          const valor = resolverParametro(datos.parametros, c.parametro);
-          return `<span class="umbral">${esc(c.parametro)} = ${esc(valor ?? "sin configurar")}</span>`;
-        }).join("");
+        .map((c) => `<span class="umbral">${esc(c.parametro)} = ${esc(resolverParametro(datos.parametros, c.parametro) ?? "sin configurar")}</span>`)
+        .join("");
       const fuente = regla.fuente && regla.fuente.archivo
         ? `<p class="regla__fuente">Fuente: ${esc(regla.fuente.archivo)} · ${esc(regla.fuente.localizador || "")}</p>`
         : "";
       return `<article class="ficha-regla">
         <div class="ficha-regla__cabecera">
           <span class="ficha-regla__id">${esc(regla.id)}</span>
-          ${insignia(`prioridad ${regla.prioridad ?? 0}`, "neutra")}
+          <span class="route route--neutra">prioridad ${regla.prioridad ?? 0}</span>
         </div>
         <h3>${esc(regla.nombre)}</h3>
         <p>${esc(regla.descripcion || "")}</p>
@@ -583,23 +654,32 @@
       <h3 class="subtitulo">Umbrales institucionales</h3>
       <table class="tabla">
         <thead><tr><th>Parámetro</th><th>Valor</th></tr></thead>
-        <tbody>${parametros.map(([ruta, valor]) => `
-          <tr><td>${esc(ruta)}</td><td class="num">${esc(valor ?? "sin configurar")}</td></tr>`).join("")}
-        </tbody>
+        <tbody>${parametros.map(([ruta, valor]) => `<tr><td>${esc(ruta)}</td><td class="num">${esc(valor ?? "sin configurar")}</td></tr>`).join("")}</tbody>
       </table>
       ${pendientes.length
-        ? `<p class="aviso">Umbrales pendientes: ${pendientes.map(esc).join(", ")}. Las reglas que dependen de ellos quedan como «sin configurar».</p>`
-        : '<p class="tenue" style="font-size:.8rem;margin-top:.5rem">Todos los umbrales están documentados en el corpus.</p>'}
+        ? `<p class="aviso">Umbrales pendientes: ${pendientes.map(esc).join(", ")}.</p>`
+        : '<p class="nota-pie">Todos los umbrales están documentados en el corpus.</p>'}
       <h3 class="subtitulo">Procedimientos administrativos</h3>
       <table class="tabla">
         <thead><tr><th>ID</th><th>Procedimiento</th><th>Pasos</th></tr></thead>
-        <tbody>${(datos.procedimientos || []).map((p) => `
-          <tr><td>${esc(p.id)}</td><td>${esc(p.nombre)}</td><td class="num">${(p.pasos || []).length}</td></tr>`).join("")}
-        </tbody>
+        <tbody>${(datos.procedimientos || []).map((p) => `<tr><td>${esc(p.id)}</td><td>${esc(p.nombre)}</td><td class="num">${(p.pasos || []).length}</td></tr>`).join("")}</tbody>
       </table>
     `;
   }
 
+  async function cargarReglas() {
+    if (estado.reglasCargadas) return;
+    $("#lista-reglas").innerHTML = '<div class="cargando-texto"><span class="spinner"></span>Cargando reglas…</div>';
+    try {
+      const datos = await api("/api/reglas");
+      renderReglas(datos);
+      estado.reglasCargadas = true;
+    } catch (error) {
+      $("#lista-reglas").innerHTML = `<p class="aviso aviso--error">${esc(error.message)}</p>`;
+    }
+  }
+
+  /* ------------------------------ Corpus ----------------------------- */
   function renderCorpus(datos) {
     const resumen = datos.resumen || {};
     $("#resumen-corpus").innerHTML = `
@@ -614,8 +694,7 @@
         <thead><tr><th>Documento</th><th>Formato</th><th>Unidades</th><th>Caracteres</th></tr></thead>
         <tbody>${(datos.documentos || []).map((d) => `
           <tr><td>${esc(d.archivo)}</td><td>${esc(d.formato)}</td>
-          <td class="num">${numero(d.unidades)}</td><td class="num">${numero(d.caracteres)}</td></tr>`).join("")}
-        </tbody>
+          <td class="num">${numero(d.unidades)}</td><td class="num">${numero(d.caracteres)}</td></tr>`).join("")}</tbody>
       </table>`;
 
     $("#tabla-configuraciones").innerHTML = `
@@ -623,61 +702,45 @@
         <thead><tr><th>ID</th><th>Recuperación</th><th>Fragmento</th><th>k</th></tr></thead>
         <tbody>${(datos.configuraciones || []).map((c) => `
           <tr>
-            <td>${esc(c.id)} ${c.es_produccion ? insignia("producción", "verde") : ""}</td>
+            <td>${esc(c.id)} ${c.es_produccion ? '<span class="route route--experto">producción</span>' : ""}</td>
             <td>${esc(c.tipo_recuperacion)}</td>
             <td class="num">${c.chunk_tokens}/${c.chunk_overlap}</td>
             <td class="num">${c.k}</td>
-          </tr>`).join("")}
-        </tbody>
+          </tr>`).join("")}</tbody>
       </table>`;
   }
 
-  async function cargarExplorador() {
-    if (estado.explorador) return;
-    estado.explorador = true;
+  async function cargarCorpus() {
+    if (estado.corpusCargado) return;
+    $("#resumen-corpus").innerHTML = '<div class="cargando-texto"><span class="spinner"></span>Cargando corpus…</div>';
     try {
-      const [reglas, corpus] = await Promise.all([api("/api/reglas"), api("/api/corpus")]);
-      renderReglas(reglas);
-      renderCorpus(corpus);
+      const datos = await api("/api/corpus");
+      renderCorpus(datos);
+      estado.corpusCargado = true;
     } catch (error) {
-      $("#lista-reglas").innerHTML = `<p class="aviso">${esc(error.message)}</p>`;
-      estado.explorador = false;
+      $("#resumen-corpus").innerHTML = `<p class="aviso aviso--error">${esc(error.message)}</p>`;
     }
   }
 
   /* ------------------------------------------------------------------ */
-  /* Pestañas y estado general                                           */
+  /* Estado del sistema                                                  */
   /* ------------------------------------------------------------------ */
-  function activarPanel(nombre) {
-    $$(".pestana").forEach((boton) => {
-      const activo = boton.dataset.panel === nombre;
-      boton.classList.toggle("activa", activo);
-      boton.setAttribute("aria-selected", String(activo));
-    });
-    $$(".panel").forEach((panel) => panel.classList.toggle("activo", panel.id === `panel-${nombre}`));
-    if (nombre === "explorador") cargarExplorador();
-  }
-
   async function cargarEstado() {
     try {
       const datos = await api("/api/estado");
-      const chipLlm = $("#chip-llm");
-      chipLlm.textContent = datos.llm_disponible
-        ? `IA generativa: ${datos.modelo_llm}`
-        : "IA generativa: modo local (sin clave)";
-      chipLlm.classList.toggle("chip--alerta", !datos.llm_disponible);
-
-      const chipIndice = $("#chip-indice");
-      chipIndice.textContent = datos.indice_disponible
-        ? "Índice vectorial: listo"
-        : "Índice vectorial: se construye en la primera consulta";
-      chipIndice.classList.toggle("chip--alerta", !datos.indice_disponible);
-
-      $("#chip-corpus").textContent =
-        `Corpus: ${datos.corpus.archivos} documentos · ${datos.corpus.paginas_pdf} páginas PDF`;
-    } catch (error) {
-      $("#chip-llm").textContent = "Servidor sin respuesta";
-      $("#chip-indice").textContent = error.message;
+      const llm = $("#texto-llm");
+      const indice = $("#texto-indice");
+      llm.textContent = datos.llm_disponible
+        ? `IA generativa · ${datos.modelo_llm}`
+        : "Modo local (sin clave)";
+      $("#estado-llm").classList.toggle("status--alerta", !datos.llm_disponible);
+      indice.textContent = datos.indice_disponible ? "Índice vectorial listo" : "Índice en la primera consulta";
+      $("#estado-indice").classList.toggle("status--alerta", !datos.indice_disponible);
+    } catch {
+      $("#texto-llm").textContent = "Servidor sin respuesta";
+      $("#texto-indice").textContent = "Revisa la consola";
+      $("#estado-llm").classList.add("status--alerta");
+      $("#estado-indice").classList.add("status--alerta");
     }
   }
 
@@ -685,15 +748,12 @@
   /* Eventos e inicio                                                    */
   /* ------------------------------------------------------------------ */
   function conectarEventos() {
-    $$(".pestana").forEach((boton) => {
-      boton.addEventListener("click", () => activarPanel(boton.dataset.panel));
-    });
-
     $("#form-chat").addEventListener("submit", (evento) => {
       evento.preventDefault();
       enviarPregunta();
     });
 
+    $("#pregunta").addEventListener("input", ajustarTextarea);
     $("#pregunta").addEventListener("keydown", (evento) => {
       if (evento.key === "Enter" && !evento.shiftKey) {
         evento.preventDefault();
@@ -702,46 +762,54 @@
     });
 
     $$("#sugerencias .sugerencia").forEach((boton) => {
-      boton.addEventListener("click", () => {
-        $("#pregunta").value = boton.textContent.trim();
-        enviarPregunta(boton.textContent);
-      });
+      boton.addEventListener("click", () => enviarPregunta(boton.textContent.trim()));
     });
 
-    $("#selector-perfil").addEventListener("change", (evento) => {
-      aplicarPerfil(evento.target.value);
-    });
-
+    $("#selector-perfil").addEventListener("change", (evento) => aplicarPerfil(evento.target.value));
     $("#boton-evaluar").addEventListener("click", evaluarPerfil);
-
     $("#boton-limpiar").addEventListener("click", () => {
       estado.perfilId = null;
       $("#selector-perfil").value = "";
       rellenarFormulario({});
       $("#descripcion-perfil").textContent =
-        "Elige un perfil o edita los campos para probar un caso propio.";
+        "Sin perfil: el chat responde en modo general. Ajusta los datos para probar decisiones con reglas.";
       $("#resultado-perfil").innerHTML = "";
       $("#campos-perfil [data-clave]")?.focus();
+    });
+
+    $("#toggle-contexto").addEventListener("click", () => alternarContexto(!contextoVisible()));
+    $("#cerrar-contexto").addEventListener("click", () => alternarContexto(false));
+    $("#overlay").addEventListener("click", () => alternarContexto(false));
+
+    MOVIL.addEventListener("change", (evento) => {
+      if (evento.matches) alternarContexto(false);
+      else { alternarContexto(true); $("#overlay").hidden = true; }
     });
 
     $("#form-resumen").addEventListener("submit", (evento) => {
       evento.preventDefault();
       resumir();
     });
-
     $$(".sugerencia--tema").forEach((boton) => {
       boton.addEventListener("click", () => {
         $("#tema").value = boton.textContent.trim();
         resumir(boton.textContent);
       });
     });
+
+    document.addEventListener("keydown", (evento) => {
+      if (evento.key === "Escape" && contextoVisible() && MOVIL.matches) alternarContexto(false);
+    });
   }
 
   function iniciar() {
     construirFormulario();
     conectarEventos();
+    conectarModales();
+    alternarContexto(!MOVIL.matches);
     cargarEstado();
     cargarPerfiles();
+    window.setTimeout(() => $("#pregunta").focus(), 200);
   }
 
   if (document.readyState === "loading") {
