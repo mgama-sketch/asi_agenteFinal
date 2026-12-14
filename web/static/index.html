@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agente ASI · Reglamentos, trámites y requisitos académicos</title>
+  <meta name="description" content="Asistente inteligente para consultar reglamentos, trámites y requisitos del programa de Administración de Sistemas Informáticos. RAG + sistema experto + IA generativa.">
+  <link rel="stylesheet" href="/static/css/estilos.css">
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido principal</a>
+
+  <header class="cabecera">
+    <div class="contenedor cabecera__interior">
+      <div class="marca" aria-hidden="true">
+        <span>ASI</span>
+        <small>Programa</small>
+      </div>
+      <div class="cabecera__texto">
+        <p class="cabecera__eyebrow">Universidad Nacional de Colombia · Sede Manizales · Facultad de Administración</p>
+        <h1>Bienvenidos estudiantes de Administración de Sistemas Informáticos</h1>
+        <p class="cabecera__sub">Asistente Inteligente de Reglamentos, Trámites y Requisitos Académicos (RAG + Sistema Experto)</p>
+        <ul class="chips" aria-label="Estado del sistema">
+          <li class="chip" id="chip-llm">Comprobando IA generativa…</li>
+          <li class="chip" id="chip-indice">Comprobando índice vectorial…</li>
+          <li class="chip" id="chip-corpus">Corpus institucional</li>
+        </ul>
+      </div>
+    </div>
+  </header>
+
+  <nav class="pestanas" aria-label="Secciones del asistente">
+    <div class="contenedor pestanas__interior">
+      <button class="pestana activa" data-panel="chat" type="button" aria-controls="panel-chat" aria-selected="true" role="tab">Asistente</button>
+      <button class="pestana" data-panel="resumen" type="button" aria-controls="panel-resumen" aria-selected="false" role="tab">Resumidor de normativa</button>
+      <button class="pestana" data-panel="explorador" type="button" aria-controls="panel-explorador" aria-selected="false" role="tab">Reglas y corpus</button>
+    </div>
+  </nav>
+
+  <main id="principal" class="contenedor">
+    <!-- ============================ ASISTENTE ============================ -->
+    <section id="panel-chat" class="panel activo" role="tabpanel" aria-label="Asistente conversacional">
+      <div class="rejilla-chat">
+        <div class="tarjeta chat">
+          <div class="tarjeta__cabecera">
+            <div>
+              <h2>Consulta al agente</h2>
+              <p class="tenue">El LLM redacta, las reglas deciden y las fuentes verifican.</p>
+            </div>
+            <span class="insignia insignia--neutra" id="insignia-chat">Listo</span>
+          </div>
+
+          <div id="mensajes" class="mensajes" aria-live="polite">
+            <article class="mensaje mensaje--sistema">
+              <div class="mensaje__autor">Agente ASI</div>
+              <div class="mensaje__cuerpo">
+                <p>Hola. Puedo ayudarte con <strong>reglamentos, trámites y requisitos</strong> del programa de Administración de Sistemas Informáticos.</p>
+                <p class="tenue">Haz una pregunta o elige una sugerencia. Si activas el perfil estudiantil, el <strong>sistema experto</strong> responde decisiones con reglas y muestra su traza; si es un trámite, responde el <strong>procedimiento</strong>; si es una consulta abierta, responde el <strong>RAG</strong> con citas <span class="cita">F#</span>.</p>
+              </div>
+            </article>
+          </div>
+
+          <div class="sugerencias" id="sugerencias">
+            <button type="button" class="sugerencia">¿Puedo inscribir la práctica?</button>
+            <button type="button" class="sugerencia">¿Cómo hago la cancelación de una asignatura?</button>
+            <button type="button" class="sugerencia">¿Cuál es la nota mínima para aprobar?</button>
+            <button type="button" class="sugerencia">¿Cuáles son los requisitos para la matrícula inicial?</button>
+          </div>
+
+          <form id="form-chat" class="barra-chat">
+            <label class="sr" for="pregunta">Pregunta</label>
+            <textarea id="pregunta" name="pregunta" rows="2" maxlength="1200" placeholder="Escribe tu pregunta, por ejemplo: ¿puedo inscribir la práctica con 60 créditos profesionales?" required></textarea>
+            <button class="boton boton--principal" type="submit" id="boton-enviar">Enviar</button>
+          </form>
+          <label class="casilla">
+            <input type="checkbox" id="usar-perfil" checked>
+            Usar el perfil estudiantil del panel derecho para las preguntas de decisión
+          </label>
+        </div>
+
+        <aside class="tarjeta perfil" aria-label="Panel de perfil estudiantil">
+          <div class="tarjeta__cabecera">
+            <div>
+              <h2>Perfil estudiantil</h2>
+              <p class="tenue">Simulador de reglas en vivo · sin LLM</p>
+            </div>
+            <span class="insignia insignia--verde">Determinístico</span>
+          </div>
+
+          <label class="campo">
+            <span>Perfil de ejemplo</span>
+            <select id="selector-perfil">
+              <option value="">Personalizado</option>
+            </select>
+          </label>
+          <p class="descripcion-perfil tenue" id="descripcion-perfil">Elige un perfil o edita los campos para probar un caso propio.</p>
+
+          <div id="campos-perfil" class="campos-perfil"></div>
+
+          <div class="acciones">
+            <button class="boton boton--principal" type="button" id="boton-evaluar">Evaluar con reglas</button>
+            <button class="boton boton--fantasma" type="button" id="boton-limpiar">Limpiar</button>
+          </div>
+
+          <div id="resultado-perfil" class="resultado-perfil" aria-live="polite"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ============================ RESUMEN ============================ -->
+    <section id="panel-resumen" class="panel" role="tabpanel" aria-label="Resumidor de normativa">
+      <div class="tarjeta">
+        <div class="tarjeta__cabecera">
+          <div>
+            <h2>Resumidor automático de normativa</h2>
+            <p class="tenue">Busca un tema en los documentos y devuelve viñetas con su fuente. Con clave de OpenRouter redacta el LLM; sin clave usa un resumen extractivo local.</p>
+          </div>
+          <span class="insignia insignia--neutra" id="insignia-resumen">Sin ejecutar</span>
+        </div>
+
+        <form id="form-resumen" class="barra-resumen">
+          <label class="sr" for="tema">Tema</label>
+          <input id="tema" name="tema" type="text" maxlength="300" placeholder="Ej.: cancelación de asignaturas y mínimo de créditos" required>
+          <button class="boton boton--principal" type="submit">Resumir</button>
+        </form>
+        <div class="sugerencias">
+          <button type="button" class="sugerencia sugerencia--tema">cancelación de asignaturas y mínimo de créditos</button>
+          <button type="button" class="sugerencia sugerencia--tema">requisitos de grado</button>
+          <button type="button" class="sugerencia sugerencia--tema">matrícula inicial y documentos</button>
+          <button type="button" class="sugerencia sugerencia--tema">evaluación, nota mínima y aprobación</button>
+        </div>
+
+        <div id="resultado-resumen" class="resultado-resumen" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- ============================ EXPLORADOR ============================ -->
+    <section id="panel-explorador" class="panel" role="tabpanel" aria-label="Explorador de reglas y corpus">
+      <div class="rejilla-explorador">
+        <div class="tarjeta">
+          <div class="tarjeta__cabecera">
+            <div>
+              <h2>Reglas institucionales</h2>
+              <p class="tenue">Cada regla cita el documento y el localizador que la sustenta.</p>
+            </div>
+            <span class="insignia insignia--verde" id="insignia-reglas">8 reglas</span>
+          </div>
+          <div id="lista-reglas" class="lista-reglas"></div>
+          <div id="tabla-parametros"></div>
+        </div>
+
+        <div class="tarjeta">
+          <div class="tarjeta__cabecera">
+            <div>
+              <h2>Corpus indexado</h2>
+              <p class="tenue">Documentos fuente, estadísticas de ingesta y configuraciones de recuperación.</p>
+            </div>
+          </div>
+          <div id="resumen-corpus" class="resumen-corpus"></div>
+          <div id="tabla-documentos"></div>
+          <h3 class="subtitulo">Configuraciones de recuperación</h3>
+          <div id="tabla-configuraciones"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="pie">
+    <div class="contenedor">
+      <p><strong>Herramienta académica de orientación — Proyecto Final Opción 9 (SIC).</strong> No reemplaza los canales oficiales de la Secretaría ni del Consejo de Facultad.</p>
+      <p class="tenue">Agente ASI · RAG + sistema experto + IA generativa · Universidad Nacional de Colombia, Sede Manizales</p>
+    </div>
+  </footer>
+
+  <noscript>
+    <div class="contenedor"><p class="aviso">Este asistente necesita JavaScript para funcionar.</p></div>
+  </noscript>
+
+  <script src="/static/js/app.js" defer></script>
+</body>
+</html>

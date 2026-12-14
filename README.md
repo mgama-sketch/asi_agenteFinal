@@ -119,8 +119,13 @@ asi_agenteFinal/
 ├── scripts/
 │   ├── crear_notebook_final.py     # genera Agente_ASI_Final.ipynb
 │   ├── evaluar_experto.py          # evalúa los perfiles sin API
+│   ├── probar_web.py               # prueba de humo de los endpoints de web/
 │   ├── figura_arquitectura.py      # figuras de arquitectura y corpus
 │   └── generar_informe_docx.py     # convierte el informe MD a DOCX
+├── web/                            # interfaz web (capa aislada, no modifica src/)
+│   ├── app.py                      # servidor FastAPI: python -m web.app
+│   ├── servicio.py                 # adaptador hacia src/ (chat, reglas, resumen)
+│   └── static/                     # HTML5 + CSS3 + JavaScript vanilla
 ├── informe/
 │   └── Informe_Agente_ASI.md/.docx/.pdf
 └── resultados/
@@ -155,6 +160,40 @@ Abra `Agente_ASI_Final.ipynb`. El cuaderno clona el repositorio, instala las
 dependencias y lee la clave de los secretos de Colab (`OPENROUTER_API_KEY`).
 No hay claves escritas en el cuaderno ni en el código.
 
+### 5.3 Interfaz web
+
+La web es una capa **aislada** en `web/`: importa las funciones del núcleo
+(`responder_agente`, `resumir_normativa`, `construir_motor`, `cargar_perfiles`,
+`listar_reglas`) y **no modifica** `src/`, `data/`, `tests/`, `scripts/` ni el
+cuaderno. Las 29 pruebas y la CLI siguen funcionando igual.
+
+```bash
+python -m web.app
+# Abra http://127.0.0.1:8000
+```
+
+Variables opcionales: `HOST` (por defecto `127.0.0.1`) y `PORT` (por defecto
+`8000`). Si existe `OPENROUTER_API_KEY` en `.env`, el chat y el resumidor usan el
+LLM; si no, responden en **modo extractivo local** con citas `[F#]`. El sistema
+experto y los procedimientos son siempre determinísticos.
+
+| Endpoint | Método | Función |
+|---|---|---|
+| `/` | GET | Página del asistente |
+| `/api/estado` | GET | Estado del LLM, del índice y del corpus |
+| `/api/perfiles` | GET | Los 8 perfiles de ejemplo con sus hechos |
+| `/api/chat` | POST | Pregunta al agente (reglas, procedimiento o RAG) |
+| `/api/evaluar` | POST | Simulador del sistema experto con traza |
+| `/api/resumen` | POST | Resumen automático con citas |
+| `/api/reglas` | GET | Reglas, umbrales y procedimientos |
+| `/api/corpus` | GET | Documentos y configuraciones de recuperación |
+| `/api/docs` | GET | Documentación interactiva de la API |
+
+El frontend (`web/static/`) ofrece: chat con sugerencias, etiqueta de la ruta
+activada, fuentes y traza desplegables; panel de perfil estudiantil con los 8
+perfiles y campos editables; resumidor de normativa; y explorador de reglas y
+corpus. No usa escudos ni logotipos oficiales.
+
 ---
 
 ## 6. Uso
@@ -171,6 +210,7 @@ No hay claves escritas en el cuaderno ni en el código.
 | `python -m src.main consultar --pregunta "¿Cuándo inicia el periodo 2026-2?"` | Respuesta documental con RAG |
 | `python -m src.main resumir --consulta "cancelación de asignaturas"` | Resumen automático con IA generativa |
 | `python -m src.main resumir --consulta "cancelación" --sin-llm` | Resumen extractivo, sin API |
+| `python -m web.app` | Interfaz web en `http://127.0.0.1:8000` |
 | `python scripts/evaluar_experto.py` | Genera `resultados/evaluacion_experta.md` (sin API) |
 | `python scripts/figura_arquitectura.py` | Genera las figuras del proyecto |
 
@@ -365,4 +405,42 @@ python -m unittest discover -s tests -t .
 - El agente cita la fuente de cada afirmación y se abstiene si no hay evidencia.
 - Los perfiles de ejemplo son ficticios; no contienen datos personales reales.
 
+---
 
+## 13. Material de sustentación
+
+- `Agente_ASI_Final.ipynb`: cuaderno visual **corto** con portada, arquitectura,
+  entorno, RAG + resumen, sistema experto + agente y cierre. Cada paso trae una
+  explicación breve, el código y la salida esperada.
+- `informe/Informe_Agente_ASI.md`: documento de análisis y diseño, resultados y
+  guía de instalación.
+- `informe/Informe_Agente_ASI.docx` y `.pdf`: la misma entrega en formato de
+  documento.
+- `web/`: interfaz web del agente (`python -m web.app`). Capa aislada que importa
+  el núcleo sin modificarlo; incluye chat, simulador de reglas, resumidor y
+  explorador de reglas y corpus.
+
+Para regenerar el cuaderno y el informe:
+
+```bash
+python scripts/crear_notebook_final.py
+python scripts/generar_informe_docx.py
+```
+
+Para comprobar la interfaz web sin abrir el navegador:
+
+```bash
+python scripts/probar_web.py            # endpoints rápidos
+python scripts/probar_web.py --completo # incluye RAG y resumen
+```
+
+---
+
+## 14. Cómo defender este proyecto en tres frases
+
+1. **El RAG encuentra y cita** la norma; el sistema experto **aplica y explica**
+   la regla; la IA generativa **redacta** la respuesta y resume la normativa.
+2. Cuando falta un umbral o un dato, el agente **no adivina**: dice exactamente
+   qué falta y por qué no puede decidir.
+3. La evaluación es **offline y reproducible**: 8 perfiles, 8 reglas, 0 umbrales
+   sin configurar y 29 pruebas que se ejecutan sin clave.
